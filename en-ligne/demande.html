@@ -39,7 +39,7 @@ function formulaire(msg) {
   <div class="ligne"><div><label for="debut">Début</label><input id="debut" type="time" required step="300"></div><div><label for="fin">Fin</label><input id="fin" type="time" required step="300"></div></div>
   <div class="ligne"><div><label for="classe">Classe</label><input id="classe" required maxlength="40" placeholder="4e 2"></div><div><label for="salle">Salle</label><input id="salle" required maxlength="40" placeholder="B204"></div></div>
   <label class="coche"><input type="checkbox" id="notifie"> <span>C'est pour un élève qui a une AESH (notification MDPH)</span></label>
-  <label for="com">Précisions (facultatif)</label><textarea id="com" rows="3" maxlength="500" placeholder="Sans nom d'élève, merci"></textarea>
+  <label for="com">Précisions (facultatif)</label><textarea id="com" rows="3" maxlength="500" placeholder="Sans nom d'élève : tu nous le communiqueras lorsqu'une AESH se sera positionnée"></textarea>
   <button id="go">Envoyer la demande</button></form></div>`;
   document.getElementById('f').onsubmit = envoyer;
 }
