@@ -106,13 +106,31 @@ async function publierEnLigne(db, ref, force) {
   // relecture comme la fera le téléphone d'une AESH (sans compte) : on est sûr qu'elle trouvera les fiches avec ce code
   verifie = false; try { const r = await avant(fetch(urlDoc(chemin), { cache: 'no-store' }), 20000, 'Vérification'); verifie = r.ok && (((await r.json()).fields || {}).fiches || {}).stringValue === bloc; } catch (e) { console.warn('vérification fiches', e); }
   // ancien code d'équipe (après « Créer un nouveau code ») : son bloc est effacé
-  if (f.ancienCode && f.ancienCode !== f.code) { try { await rest('DELETE', 'enligne/' + ref.id + '/membres/' + await idFiches(f.ancienCode)); delete f.ancienCode; sauver(); } catch (e) {} }
+  if (f.ancienCode && f.ancienCode !== f.code) { try { await rest('DELETE', 'enligne/' + ref.id + '/membres/' + await idFiches(f.ancienCode)); await rest('DELETE', 'enligne/' + ref.id + '/membres/' + await idAnnuaire(f.ancienCode)); delete f.ancienCode; sauver(); } catch (e) {} }
   empreinte = h; publieLe = new Date().toISOString(); erreurEnLigne = ''; noterEtat();
+  return true;
+}
+/* 30/11 : page d'accueil de l'équipe (acces.html, ouverte par le QR code affiché). Après le code d'équipe, chaque AESH
+   choisit son prénom et arrive sur SA page des remplacements. La liste « prénom → lien personnel » est publiée CHIFFRÉE
+   avec le code d'équipe, rangée comme les fiches (id = autre empreinte du code) : sans le code, rien n'est lisible. */
+async function idAnnuaire(code) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('annuaire-cockpit:' + String(code).trim().toLowerCase())));
+  return 'a' + Array.from(h.slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+}
+const K_ANN = 'cockpit-annuaire-en-ligne';
+let empreinteAnn = ''; try { empreinteAnn = localStorage.getItem(K_ANN) || ''; } catch (e) {}
+async function publierAnnuaire(ref, liste, force) { // liste : [{ n: 'Prénom N.', p: clé du lien perso }]
+  const f = etat(); if (!f.code || !ref || !Array.isArray(liste)) return false;
+  const h = JSON.stringify([ref.id, f.code, liste]); if (!force && h === empreinteAnn) return false;
+  const chemin = 'enligne/' + ref.id + '/membres/' + await idAnnuaire(f.code);
+  await rest('PATCH', chemin, { annuaire: await chiffrer(f.code, { genere: new Date().toISOString(), equipe: liste }), maj: new Date().toISOString() });
+  empreinteAnn = h; try { localStorage.setItem(K_ANN, h); } catch (e) {}
   return true;
 }
 window.fichesEnLigne = {
   publier: (db, ref, force) => publierEnLigne(db, ref, force).catch(e => { erreurEnLigne = e.message || String(e); noterEtat(); console.warn('fiches en ligne', e); return false; }),
-  lien: (e, n) => lienEnLigne(e, n)
+  lien: (e, n) => lienEnLigne(e, n),
+  annuaire: (ref, liste, force) => publierAnnuaire(ref, liste, force).catch(e => { console.warn('accueil équipe en ligne', e); return false; })
 };
 window.fichesMettreEnLigne = async b => {
   const s = S(); if (!(s.enligne && s.enligne.e)) { toast("Active d'abord l'appli en ligne (Absences AESH)"); return; }
@@ -123,6 +141,7 @@ window.fichesMettreEnLigne = async b => {
     attribuerCodes(); sauver();
     if (!f.code) throw new Error("pas de code d'équipe");
     const db = firebase.firestore(); await publierEnLigne(db, db.collection('enligne').doc(s.enligne.e), true);
+    if (window.enligneAnnuaire) { try { await publierAnnuaire(db.collection('enligne').doc(s.enligne.e), await window.enligneAnnuaire(), true); } catch (e) { console.warn('accueil équipe en ligne', e); } }
     toast(verifie ? 'Fiches en ligne à jour et vérifiées' : 'Fiches envoyées (vérification impossible pour l\'instant)');
   } catch (e) { erreurEnLigne = e.message || String(e); noterEtat(); toast('Mise à jour impossible : ' + erreurEnLigne); }
   window.pageFichesAesh();

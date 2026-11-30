@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Équipe AESH</title><meta name="theme-color" content="#37667F">
+<meta name="apple-mobile-web-app-title" content="Équipe AESH">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="icons/icone-32.png">
+<!-- Accueil de l'équipe AESH (30/11/2026), ouvert par le QR code affiché. Aucune donnée dans ce fichier.
+     Sans le code d'équipe (donné de vive voix par la coordinatrice), la page n'affiche rien d'autre que le champ du code.
+     Avec le code : la liste chiffrée « nom → lien personnel » (Firestore enligne/{e}/membres/{empreinte du code}) est
+     déchiffrée sur le téléphone ; l'AESH choisit son nom (gardé sur le téléphone) et ouvre sa page des remplacements,
+     ou les fiches élèves (fiches.html, même code, déjà retenu). -->
+<style>
+:root{--bleu:#37667F;--fond:#F3F6F8;--texte:#1F2A33;--gris:#5C6B77;--ligne:#D5DDE3;--carte:#fff;--err:#C0392B;--lien:#37667F}
+@media (prefers-color-scheme:dark){:root{--fond:#12181D;--texte:#E7EDF1;--gris:#9DAAB4;--ligne:#2A353D;--carte:#1A2228;--err:#F07B6E;--lien:#7FB2CF}}
+*{box-sizing:border-box}body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{background:var(--bleu);color:#fff;padding:14px 16px;font-weight:650;font-size:17px;position:sticky;top:0;z-index:2}
+main{max-width:560px;margin:0 auto;padding:16px}
+.carte{background:var(--carte);border:1px solid var(--ligne);border-radius:14px;padding:16px;margin-bottom:12px}
+h1{font-size:24px;margin:0 0 4px;line-height:1.2}.gris{color:var(--gris);font-size:14px}.err{color:var(--err);font-weight:600}
+input{width:100%;font:inherit;font-size:17px;padding:12px;border:1px solid var(--ligne);border-radius:10px;background:var(--carte);color:var(--texte)}
+button{font:inherit;cursor:pointer}
+.btn{width:100%;margin-top:10px;font-size:17px;padding:13px;border:0;border-radius:10px;background:var(--bleu);color:#fff;font-weight:600}
+.gros{display:flex;align-items:center;gap:14px;width:100%;text-align:left;text-decoration:none;color:var(--texte);background:var(--carte);border:1px solid var(--ligne);border-radius:14px;padding:18px 16px;margin-bottom:12px}
+.gros .ic{flex:none;width:46px;height:46px;border-radius:12px;background:var(--bleu);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px}
+.gros b{font-size:18px;display:block}.gros span.gris{display:block}
+.nom{display:block;width:100%;text-align:left;border:1px solid var(--ligne);background:var(--carte);color:var(--texte);border-radius:12px;padding:13px 14px;margin-bottom:8px;font-size:17px;font-weight:600}
+.lien{background:none;border:0;color:var(--lien);padding:8px 0;font-size:15px;font-weight:600}
+</style></head><body><header id="h">Équipe AESH</header><main id="m"><div class="carte gris">Chargement…</div></main>
+<script src="js/sync-config.js"></script>
+<script>
+// mêmes clés que fiches.html (même adresse) : le code tapé ici ouvre aussi les fiches, sans le retaper
+const ITER = 250000, K_CODE = 'fiches-code-equipe', K_ESP = 'fiches-espace', K_MOI = 'acces-moi', M = document.getElementById('m');
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lire = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const garder = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} };
+const unb = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const params = new URLSearchParams(location.hash.slice(1));
+const ESP = params.get('e') || lire(K_ESP); if (params.get('e')) garder(K_ESP, params.get('e'));
+let EQ = null, CODE = '';
+
+async function idAnnuaire(code) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('annuaire-cockpit:' + code.trim().toLowerCase())));
+  return 'a' + Array.from(h.slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+}
+async function dechiffrer(code, bloc) {
+  const [sel, iv, ct] = bloc.split('.').map(unb);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+  const cle = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sel, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, cle, ct)));
+}
+async function chercherBloc(id) {
+  try {
+    const c = window.COCKPIT_FIREBASE, url = 'https://firestore.googleapis.com/v1/projects/' + c.projectId + '/databases/(default)/documents/enligne/' + encodeURIComponent(ESP) + '/membres/' + id + '?key=' + c.apiKey;
+    const r = await fetch(url, { cache: 'no-store' });
+    if (r.status === 404) return { absent: true };
+    if (!r.ok) throw new Error(r.status);
+    const bloc = (((await r.json()).fields || {}).annuaire || {}).stringValue; if (!bloc) return { absent: true };
+    garder('acces-bloc-' + id, bloc); return { bloc };
+  } catch (e) { const b = lire('acces-bloc-' + id); return b ? { bloc: b } : { erreur: true }; }
+}
+async function essayer(code, tape) {
+  M.innerHTML = '<div class="carte gris">Ouverture…</div>';
+  const r = await chercherBloc(await idAnnuaire(code));
+  if (r.erreur) return demanderCode('Pas de connexion internet. Réessaie dans un instant.', code);
+  if (r.absent) { garder(K_CODE, ''); return demanderCode(tape ? 'Ce code ne marche pas. Vérifie-le auprès de la coordinatrice.' : 'Le code d\'équipe a changé. Tape le nouveau code.'); }
+  try { EQ = (await dechiffrer(code, r.bloc)).equipe || []; } catch (e) { garder(K_CODE, ''); return demanderCode('Ce code ne marche pas. Vérifie-le auprès de la coordinatrice.'); }
+  CODE = code; garder(K_CODE, code); accueil();
+}
+function demanderCode(msg, valeur) {
+  document.getElementById('h').textContent = 'Équipe AESH';
+  M.innerHTML = '<div class="carte"><h1>Code d\'équipe</h1><p class="gris">Tape le code que la coordinatrice t\'a donné. Ton téléphone s\'en souviendra.</p>' + (msg ? '<p class="err">' + esc(msg) + '</p>' : '')
+    + '<input id="c" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="mot-mot-mot-123" value="' + esc(valeur || '') + '"><button class="btn" id="ok">Entrer</button></div>';
+  const go = () => { const v = document.getElementById('c').value.trim(); if (v) essayer(v, true); };
+  document.getElementById('ok').onclick = go; document.getElementById('c').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+const moi = () => EQ.find(x => x.p === lire(K_MOI));
+function accueil() {
+  const m = moi();
+  if (!m) return choisirNom();
+  document.getElementById('h').textContent = 'Bonjour ' + esc(m.n.split(' ')[0]);
+  M.innerHTML = `<a class="gros" href="equipe.html#e=${encodeURIComponent(ESP)}&p=${encodeURIComponent(m.p)}"><span class="ic">⇄</span><span><b>Remplacements</b><span class="gris">Créneaux à prendre et demandes des profs (DS…)</span></span></a>
+    <a class="gros" href="fiches.html#e=${encodeURIComponent(ESP)}"><span class="ic">☰</span><span><b>Fiches élèves</b><span class="gris">Classe, accompagnement et aides de chaque élève</span></span></a>
+    <p class="gris" style="text-align:center">Ce n'est pas toi, ${esc(m.n)}&nbsp;? <button class="lien" id="chg">Changer de nom</button><br><button class="lien" id="out">Oublier le code sur ce téléphone</button></p>`;
+  document.getElementById('chg').onclick = () => { garder(K_MOI, ''); choisirNom(); };
+  document.getElementById('out').onclick = () => { garder(K_MOI, ''); garder(K_CODE, ''); EQ = null; demanderCode(''); };
+}
+function choisirNom() {
+  document.getElementById('h').textContent = 'Équipe AESH';
+  M.innerHTML = '<div class="carte"><h1>Qui es-tu&nbsp;?</h1><p class="gris">Touche ton nom. Ton téléphone s\'en souviendra.</p></div>'
+    + (EQ.length ? EQ.map((x, i) => `<button class="nom" data-i="${i}">${esc(x.n)}</button>`).join('') : '<div class="carte gris">La liste de l\'équipe n\'est pas encore en ligne. Préviens la coordinatrice.</div>')
+    + `<a class="gros" href="fiches.html#e=${encodeURIComponent(ESP)}" style="margin-top:14px"><span class="ic">☰</span><span><b>Fiches élèves</b><span class="gris">Accessibles sans choisir de nom</span></span></a>`;
+  M.querySelectorAll('.nom').forEach(b => b.onclick = () => { garder(K_MOI, EQ[+b.dataset.i].p); accueil(); });
+}
+if (!ESP || !window.COCKPIT_FIREBASE || !window.crypto || !crypto.subtle) M.innerHTML = '<div class="carte"><p class="err">Ce lien est incomplet ou la page n\'a pas pu se charger.</p><p class="gris">Flashe à nouveau le QR code de l\'équipe, ou demande à la coordinatrice.</p></div>';
+else { const c = lire(K_CODE); c ? essayer(c, false) : demanderCode(''); }
+</script></body></html>
