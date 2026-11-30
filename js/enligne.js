@@ -316,8 +316,15 @@ const lienAccueil = cfg => `${PAGES}acces.html#e=${cfg.e}`;
 const lienProfsQR = cfg => `${PAGES}demande.html#e=${cfg.e}&k=${cfg.kProf}`;
 window.enligneQR = async () => {
   const cfg = cfgEnLigne(); if (!cfg) { toast("Active d'abord l'appli en ligne"); return; }
-  const w = window.open('', '_blank'); if (!w) { toast('Autorise les fenêtres pour imprimer'); return; }
-  w.document.write('<p style="font:16px sans-serif">Préparation des QR codes…</p>');
+  /* 30/11 : affichée DANS le cockpit (cadre plein écran avec « Revenir au cockpit » en haut), et non plus dans une nouvelle
+     fenêtre : dans l'appli installée sur l'écran d'accueil, la nouvelle fenêtre n'avait ni flèche ni bouton pour revenir. */
+  const fond = document.createElement('div'); fond.id = 'enligne-qr';
+  fond.style.cssText = 'position:fixed;inset:0;z-index:300;background:#fff;display:flex;flex-direction:column;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+  fond.innerHTML = '<div style="flex:none;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:#37667F;color:#fff"><button type="button" data-x style="font:inherit;font-size:16px;font-weight:700;padding:9px 16px;border:0;border-radius:10px;background:#fff;color:#37667F">‹ Revenir au cockpit</button><span style="font-weight:600">QR codes à afficher</span></div><iframe title="QR codes à afficher" style="flex:1;width:100%;border:0;background:#fff"></iframe>';
+  fond.querySelector('[data-x]').onclick = () => fond.remove();
+  document.body.appendChild(fond);
+  const cadre = fond.querySelector('iframe'), w = cadre.contentWindow;
+  w.document.open(); w.document.write('<p style="font:16px sans-serif;padding:16px">Préparation des QR codes…</p>'); w.document.close();
   try {
     if (!window.qrcode) await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = ok; sc.onerror = () => ko(new Error('pas de connexion internet')); document.head.appendChild(sc); });
     const qr = t => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); };
