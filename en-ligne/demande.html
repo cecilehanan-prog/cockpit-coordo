@@ -54,6 +54,6 @@ async function envoyer(ev) {
     M.innerHTML = `<div class="carte"><p class="ok">Demande envoyée ✓ Merci !</p><p>${esc(d.type)} le ${d.date.split('-').reverse().join('/')}, de ${d.debut.replace(':', 'h')} à ${d.fin.replace(':', 'h')}, classe ${esc(d.classe)}, salle ${esc(d.salle)}.</p><p class="gris">Tu recevras la réponse à ${esc(d.profEmail)}.</p><button onclick="formulaire('')">Faire une autre demande</button></div>`;
   } catch (e) { b.disabled = false; b.textContent = 'Envoyer la demande'; alert("La demande n'est pas partie. Vérifie la connexion internet, puis réessaie."); }
 }
-if (!E || !K || !window.COCKPIT_FIREBASE || !window.firebase) M.innerHTML = '<div class="carte"><p class="err">Ce lien est incomplet ou la page n\'a pas pu se charger.</p><p class="gris">Vérifie la connexion internet, ou flashe à nouveau le QR code de l'équipe AESH.</p></div>';
+if (!E || !K || !window.COCKPIT_FIREBASE || !window.firebase) M.innerHTML = '<div class="carte"><p class="err">Ce lien est incomplet ou la page n\'a pas pu se charger.</p><p class="gris">Vérifie la connexion internet, ou flashe à nouveau le QR code de l\'équipe AESH.</p></div>';
 else { firebase.initializeApp(window.COCKPIT_FIREBASE); formulaire(''); }
 </script></body></html>
