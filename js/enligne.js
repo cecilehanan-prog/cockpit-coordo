@@ -323,10 +323,11 @@ window.enligneQR = async () => {
     const qr = t => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); };
     const la = lienAccueil(cfg), lp = lienProfsQR(cfg), qa = qr(la), qp = qr(lp);
     // flyer pour les casiers des profs (30/11, texte voulu par Hanan : tutoiement, signé « L'équipe AESH », le « bouton rouge »)
-    const flyer = `<div class="fl"><div class="ft">Besoin d'un coup de main&nbsp;?</div>
-      <p>Un devoir surveillé, un élève avec un bras cassé qui ne peut pas écrire… Pour ces moments <b>exceptionnels</b>, on peut venir t'épauler, ponctuellement.</p>
+    const flyer = `<div class="fl"><div class="ft">Besoin d'un.e AESH&nbsp;?</div>
+      <p class="fx">Une évaluation en dehors de notre temps d'intervention pour des élèves notifiés&nbsp;?<br>Un élève avec un bras dans le plâtre ou dans l'incapacité temporaire d'écrire&nbsp;?<br>D'autres événements <b>exceptionnels</b>&nbsp;?</p>
+      <p>Nous pouvons intervenir ponctuellement, si nous avons des créneaux disponibles.</p>
       <div class="fe"><div><span>1</span>Vise ce QR code avec l'appareil photo de ton téléphone.</div><div><span>2</span>Touche le lien qui apparaît et remplis la petite demande.</div><div><span>3</span>Appuie sur « Envoyer ». C'est tout&nbsp;! On te répond par mail.</div></div>
-      <div class="fq">${qp}</div><div class="fg">Pas de compte, pas de mot de passe · merci de ne pas écrire de nom d'élève</div><div class="fs">L'équipe AESH</div></div>`;
+      <div class="fq">${qp}</div><div class="fg">Pas de compte, pas de mot de passe.<br>Merci de ne pas écrire le nom de l'élève, tu nous le communiqueras lorsqu'une AESH se sera positionnée.</div><div class="fs">L'équipe AESH</div></div>`;
     w.document.open(); w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR codes AESH</title><style>
       body{font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;color:#1F2A33;background:#fff}
       .barre{padding:12px 16px;background:#F3F6F8;border-bottom:1px solid #D5DDE3;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -340,9 +341,9 @@ window.enligneQR = async () => {
       .fl{border:1px dashed #999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6mm 8mm;overflow:hidden}
       .ft{white-space:nowrap;font-size:19px;font-weight:800;color:#fff;background:#C0392B;border-radius:999px;padding:6px 18px;margin-bottom:8px}.fl p{margin:3px 0;font-size:13px;line-height:1.35}
       .fe{text-align:left;font-size:12.5px;line-height:1.35;margin:6px 0 2px}.fe div{display:flex;gap:7px;align-items:flex-start;margin:4px 0}.fe span{flex:none;width:20px;height:20px;border-radius:50%;background:#37667F;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
-      .f2 .fe{font-size:16.5px}.f2 .fe span{width:24px;height:24px;font-size:14px}
-      .fq{width:36mm;margin:8px auto 4px}.fq svg{width:100%;height:auto;display:block}.fg{font-size:11px;color:#5C6B77}.fs{font-weight:700;color:#37667F;font-size:16px;margin-top:6px}
-      .f2 .ft{font-size:30px}.f2 .fl p{font-size:17px;max-width:150mm}.f2 .fq{width:50mm}.f2 .fs{font-size:19px}
+      .f2 .fe{font-size:14.5px}.f2 .fe span{width:24px;height:24px;font-size:14px}
+      .fq{width:29mm;margin:6px auto 3px}.fq svg{width:100%;height:auto;display:block}.fg{font-size:11px;color:#5C6B77}.fs{font-weight:700;color:#37667F;font-size:16px;margin-top:6px}
+      .f2 .ft{font-size:26px}.f2 .fl p{font-size:15px;max-width:160mm}.f2 .fq{width:44mm}.f2 .fs{font-size:19px}
       .choix button.on{background:#37667F;color:#fff}
       @media screen{.f4,.f2{margin:10mm auto;box-shadow:0 0 0 1px #D5DDE3}}
       @media print{.barre{display:none}.page{padding:8mm 6mm}@page{size:A4;margin:12mm 10mm}.cache{display:none!important}}
@@ -351,8 +352,7 @@ window.enligneQR = async () => {
     <div class="page" data-s="aesh"><div class="bandeau">Équipe AESH<br><span style="font-size:22px;font-weight:600">Remplacements et fiches élèves</span></div>
       <div class="q" id="qa">${qa}</div>
       <div class="etapes">1. Flashe le QR code avec l'appareil photo de ton téléphone.<br>2. Tape le <b>code d'équipe</b> que la coordinatrice te donne.<br>3. Choisis ton nom : tu vois les remplacements et les fiches élèves.</div>
-      <p class="g">Sans le code d'équipe, la page n'affiche rien. Le code n'est jamais écrit sur cette affiche.<br>Astuce : dans Safari, Partager › « Sur l'écran d'accueil » pour la retrouver en un geste.</p>
-      <div class="u">${esc(la)}</div></div>
+      <p class="g">Sans le code d'équipe, la page n'affiche rien. Le code n'est jamais écrit sur cette affiche.<br>Astuce : dans Safari, Partager › « Sur l'écran d'accueil » pour la retrouver en un geste.</p></div>
     <div class="f4" data-s="f4">${Array(4).fill(flyer).join('')}</div>
     <div class="f2" data-s="f2" style="page-break-after:auto">${Array(2).fill(flyer).join('')}</div>
     <div class="cache" style="display:none"><div id="qp">${qp}</div></div>
