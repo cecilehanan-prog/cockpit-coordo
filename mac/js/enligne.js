@@ -177,8 +177,12 @@ async function republierUneFois(db, cfg, ctx) {
   }
   dernierRepublier = Date.now();
   if (window.fichesEnLigne && Date.now() >= pauseEcrituresJusqua) await Promise.race([window.fichesEnLigne.publier(db, racine(db, cfg)), new Promise(ok => setTimeout(() => ok(false), 60000))]); // ne publie que si les fiches ont changé
+  // 30/11 : liste chiffrée « nom → lien personnel » pour la page d'accueil de l'équipe (QR code affiché) ; seulement si elle a changé
+  if (window.fichesEnLigne && window.fichesEnLigne.annuaire && Date.now() >= pauseEcrituresJusqua) await Promise.race([window.fichesEnLigne.annuaire(racine(db, cfg), listeAnnuaire(conf)), new Promise(ok => setTimeout(() => ok(false), 60000))]);
   return n;
 }
+const listeAnnuaire = conf => equipeA().filter(a => conf.membres[a.id]).map(a => ({ n: String(a.nom || '').trim(), p: conf.membres[a.id] })).sort((x, y) => x.n.localeCompare(y.n, 'fr', { sensitivity: 'base' }));
+window.enligneAnnuaire = async () => listeAnnuaire(await membresAJour());
 
 /* ---------- les « adresses » que Cockpit appelle ---------- */
 function mail(to, sujet, corps, bcc) {
@@ -304,6 +308,59 @@ window.enligneLiensEquipe = async () => { const cfg = cfgEnLigne(); if (!cfg) re
   fenetre(`<h2>Liens personnels de l'équipe</h2><p class="small muted">Chaque AESH a son propre lien : elle y voit les créneaux à prendre quand une collègue est absente, et les demandes d'accompagnement que tu lui proposes. Envoie à chacune le sien, une seule fois. Elle l'ajoute à l'écran d'accueil de son téléphone.</p>
   <table class="t compact"><tbody>${A.map(a => { const l = lienPerso(cfg, conf.membres[a.id]); return `<tr><td><b>${esc(a.nom)}</b>${a.email ? '' : ' <span class="pill warn">pas d\'e-mail</span>'}</td><td style="white-space:nowrap"><button class="btn sm" onclick="enligneCopier('${esc(l)}',this)">Copier</button> ${a.email ? `<button class="btn sm primary" onclick="enligneMailAesh('${a.id}',this)">Envoyer</button>` : ''}</td></tr>`; }).join('')}</tbody></table>`); };
 
+/* ---------- 30/11 : QR codes à afficher (équipe AESH) et à distribuer (profs) ----------
+   QR équipe → acces.html#e=ESPACE : rien n'est visible sans le code d'équipe, que Cécile donne de vive voix.
+   QR profs → demande.html (le formulaire de demande, comme le « Lien pour les profs »). Toujours sur github.io (à jour). */
+const PAGES = 'https://cecilehanan-prog.github.io/cockpit-coordo/';
+const lienAccueil = cfg => `${PAGES}acces.html#e=${cfg.e}`;
+const lienProfsQR = cfg => `${PAGES}demande.html#e=${cfg.e}&k=${cfg.kProf}`;
+window.enligneQR = async () => {
+  const cfg = cfgEnLigne(); if (!cfg) { toast("Active d'abord l'appli en ligne"); return; }
+  const w = window.open('', '_blank'); if (!w) { toast('Autorise les fenêtres pour imprimer'); return; }
+  w.document.write('<p style="font:16px sans-serif">Préparation des QR codes…</p>');
+  try {
+    if (!window.qrcode) await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = ok; sc.onerror = () => ko(new Error('pas de connexion internet')); document.head.appendChild(sc); });
+    const qr = t => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); };
+    const la = lienAccueil(cfg), lp = lienProfsQR(cfg), qa = qr(la), qp = qr(lp);
+    // flyer pour les casiers des profs (30/11, texte voulu par Hanan : tutoiement, signé « L'équipe AESH », le « bouton rouge »)
+    const flyer = `<div class="fl"><div class="ft">Besoin d'un coup de main&nbsp;?</div>
+      <p>Un devoir surveillé, un élève avec un bras cassé qui ne peut pas écrire… Pour ces moments <b>exceptionnels</b>, on peut venir t'épauler, ponctuellement.</p>
+      <div class="fe"><div><span>1</span>Vise ce QR code avec l'appareil photo de ton téléphone.</div><div><span>2</span>Touche le lien qui apparaît et remplis la petite demande.</div><div><span>3</span>Appuie sur « Envoyer ». C'est tout&nbsp;! On te répond par mail.</div></div>
+      <div class="fq">${qp}</div><div class="fg">Pas de compte, pas de mot de passe · merci de ne pas écrire de nom d'élève</div><div class="fs">L'équipe AESH</div></div>`;
+    w.document.open(); w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR codes AESH</title><style>
+      body{font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;color:#1F2A33;background:#fff}
+      .barre{padding:12px 16px;background:#F3F6F8;border-bottom:1px solid #D5DDE3;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+      .barre button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #37667F;background:#fff;color:#37667F;font-weight:600}.barre button.p{background:#37667F;color:#fff}
+      .page{max-width:190mm;margin:0 auto;padding:14mm 10mm;text-align:center;page-break-after:always;break-after:page}
+      .bandeau{background:#37667F;color:#fff;border-radius:14px;padding:14px 18px;font-size:30px;font-weight:700;line-height:1.15}
+      .sous{font-size:19px;margin:14px 0 6px}.q{width:120mm;max-width:90%;margin:8mm auto 4mm}.q svg{width:100%;height:auto;display:block}
+      .etapes{display:inline-block;text-align:left;font-size:17px;margin:4mm auto;line-height:1.6}.g{color:#5C6B77;font-size:13px}
+      .u{font-size:11px;color:#5C6B77;word-break:break-all;margin-top:6mm}
+      .f4,.f2{width:190mm;height:265mm;margin:0 auto;display:grid;page-break-after:always;break-after:page}.f4{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}.f2{grid-template-rows:repeat(2,minmax(0,1fr))}
+      .fl{border:1px dashed #999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6mm 8mm;overflow:hidden}
+      .ft{white-space:nowrap;font-size:19px;font-weight:800;color:#fff;background:#C0392B;border-radius:999px;padding:6px 18px;margin-bottom:8px}.fl p{margin:3px 0;font-size:13px;line-height:1.35}
+      .fe{text-align:left;font-size:12.5px;line-height:1.35;margin:6px 0 2px}.fe div{display:flex;gap:7px;align-items:flex-start;margin:4px 0}.fe span{flex:none;width:20px;height:20px;border-radius:50%;background:#37667F;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+      .f2 .fe{font-size:16.5px}.f2 .fe span{width:24px;height:24px;font-size:14px}
+      .fq{width:36mm;margin:8px auto 4px}.fq svg{width:100%;height:auto;display:block}.fg{font-size:11px;color:#5C6B77}.fs{font-weight:700;color:#37667F;font-size:16px;margin-top:6px}
+      .f2 .ft{font-size:30px}.f2 .fl p{font-size:17px;max-width:150mm}.f2 .fq{width:50mm}.f2 .fs{font-size:19px}
+      .choix button.on{background:#37667F;color:#fff}
+      @media screen{.f4,.f2{margin:10mm auto;box-shadow:0 0 0 1px #D5DDE3}}
+      @media print{.barre{display:none}.page{padding:8mm 6mm}@page{size:A4;margin:12mm 10mm}.cache{display:none!important}}
+    </style></head><body>
+    <div class="barre choix"><button class="p" onclick="print()">Imprimer ou enregistrer en PDF</button><b style="margin-left:6px">Imprimer :</b><button data-v="tout" class="on">Tout</button><button data-v="aesh">Affiche équipe AESH</button><button data-v="f4">Flyers profs, 4 par page</button><button data-v="f2">Flyers profs, 2 par page</button><button onclick="png('qa','QR-equipe-AESH')">Image QR équipe</button><button onclick="png('qp','QR-profs-demande-AESH')">Image QR profs</button></div>
+    <div class="page" data-s="aesh"><div class="bandeau">Équipe AESH<br><span style="font-size:22px;font-weight:600">Remplacements et fiches élèves</span></div>
+      <div class="q" id="qa">${qa}</div>
+      <div class="etapes">1. Flashe le QR code avec l'appareil photo de ton téléphone.<br>2. Tape le <b>code d'équipe</b> que la coordinatrice te donne.<br>3. Choisis ton nom : tu vois les remplacements et les fiches élèves.</div>
+      <p class="g">Sans le code d'équipe, la page n'affiche rien. Le code n'est jamais écrit sur cette affiche.<br>Astuce : dans Safari, Partager › « Sur l'écran d'accueil » pour la retrouver en un geste.</p>
+      <div class="u">${esc(la)}</div></div>
+    <div class="f4" data-s="f4">${Array(4).fill(flyer).join('')}</div>
+    <div class="f2" data-s="f2" style="page-break-after:auto">${Array(2).fill(flyer).join('')}</div>
+    <div class="cache" style="display:none"><div id="qp">${qp}</div></div>
+    <script>document.querySelectorAll('.choix button[data-v]').forEach(function(b){b.onclick=function(){document.querySelectorAll('.choix button[data-v]').forEach(function(x){x.className=x===b?'on':'';});var v=b.getAttribute('data-v');document.querySelectorAll('[data-s]').forEach(function(z){z.style.display=v==='tout'||z.getAttribute('data-s')===v?'':'none';});};});function png(id,nom){var s=document.querySelector('#'+id+' svg'),x=new XMLSerializer().serializeToString(s),i=new Image();i.onload=function(){var c=document.createElement('canvas');c.width=c.height=1200;var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1200,1200);g.drawImage(i,0,0,1200,1200);var a=document.createElement('a');a.download=nom+'.png';a.href=c.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove();};i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(x);}<\/script>
+    </body></html>`); w.document.close();
+  } catch (e) { w.document.body.innerHTML = '<p style="font:16px sans-serif;color:#b3261e">Impossible de fabriquer les QR codes : ' + esc(e.message) + '</p>'; }
+};
+
 // dernière vérification des créneaux pris et des demandes (toutes les 2 minutes tant que Cockpit est ouvert)
 function etatTexte() {
   const p = window.prisesEtat;
@@ -319,7 +376,7 @@ function carte() {
   const cfg = cfgEnLigne(), relie = cfg && S().serveur && S().serveur.url === ORIGINE;
   return `<div class="card no-print" id="enligne-carte" style="margin-bottom:14px;border-left:4px solid var(--${relie ? 'ok' : 'warn'})"><h2 style="margin-top:0">Appli en ligne de l'équipe <span class="pill ${relie ? 'ok' : 'warn'}">${relie ? 'activée' : 'à activer'}</span></h2>
     ${relie ? `<p class="small muted" style="margin:0 0 8px">Les demandes des profs arrivent ici, et les AESH prennent les créneaux depuis leur téléphone. Quand tu proposes, valides ou déclares une absence, Cockpit ouvre un mail prêt à envoyer.</p>
-      <button class="btn sm primary" onclick="enligneLiensEquipe()">Liens de l'équipe</button> <button class="btn sm" onclick="enligneLienProfs()">Lien pour les profs</button> <button class="btn sm" onclick="enligneVerifier(this)">Vérifier maintenant</button>${'Notification' in window && Notification.permission === 'default' ? ` <button class="btn sm" onclick="Notification.requestPermission().then(() => window.PAS.render())">Activer les notifications</button>` : ''}
+      <button class="btn sm primary" onclick="enligneLiensEquipe()">Liens de l'équipe</button> <button class="btn sm" onclick="enligneLienProfs()">Lien pour les profs</button> <button class="btn sm primary" onclick="enligneQR()">QR codes à afficher</button> <button class="btn sm" onclick="enligneVerifier(this)">Vérifier maintenant</button>${'Notification' in window && Notification.permission === 'default' ? ` <button class="btn sm" onclick="Notification.requestPermission().then(() => window.PAS.render())">Activer les notifications</button>` : ''}
       <div class="small" id="enligne-etat" style="margin-top:8px">${etatTexte()}</div>`
     : `<p class="small muted" style="margin:0 0 8px">Remplace l'ancienne appli. Il faut que la Synchro soit connectée sur cet appareil. À faire une seule fois : ensuite c'est actif sur tous tes appareils.</p><button class="btn sm primary" onclick="enligneActiver()">Activer l'appli en ligne</button>`}</div>`;
 }
