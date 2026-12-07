@@ -96,8 +96,9 @@ function afficher() {
   };
   const carteD = d => {
     const k = 'd' + d.id, pos = envoyes[k] ? envoyes[k] === 'candidat' : d.positionne, occ = occupee(d.date, d.debut, d.fin);
-    return `<div class="carte ${d.validee ? 'moi' : ''}"><div class="t">${jour(d.date)} · ${hh(d.debut)}–${hh(d.fin)}</div>
-      <div>${esc(d.type)} · classe ${esc(d.classe)} · salle ${esc(d.salle)}</div>${d.prof ? `<div class="gris">Demandé par ${esc(d.prof)}</div>` : ''}
+    const urg = /^urgence/i.test(d.type || ''); // 07/12 : aide urgente demandée par la direction
+    return `<div class="carte ${d.validee ? 'moi' : ''}" ${urg ? 'style="border-left:6px solid var(--err)"' : ''}>${urg ? '<div class="badge" style="background:#FDECEA;color:#8E1F14">🚨 URGENT · demandé par la direction</div>' : ''}<div class="t">${urg ? 'À partir du ' + jour(d.date).toLowerCase() : jour(d.date) + ' · ' + hh(d.debut) + '–' + hh(d.fin)}</div>
+      <div>${esc(urg ? d.type.replace(/^urgence\s*:\s*/i, '') : d.type)} · classe ${esc(d.classe)}${d.salle ? ' · salle ' + esc(d.salle) : ''}</div>${urg && d.duree ? `<div class="gris">Durée prévue : ${esc(d.duree)}</div>` : ''}${d.prof ? `<div class="gris">Demandé par ${esc(d.prof)}</div>` : ''}
       ${d.validee && (envoyes[k] ? envoyes[k] === 'retrait' : d.desiste) ? `<div class="alerte">Tu t'es désistée : la coordinatrice est prévenue.</div>${commence(d.date, d.debut) ? '' : `<button onclick="candidat('candidat','${d.id}')">Finalement, je peux venir</button>`}`
         : d.validee ? `<div class="etat">✓ C'est toi qui accompagnes</div>${commence(d.date, d.debut) ? '' : verrou(d.date, d.debut) ? VERROU : `<button class="second" onclick="candidat('retrait','${d.id}')">Je ne peux plus venir</button>`}${d.note ? `<div class="note"><b>Élève et aides</b> (effacé le lendemain)\n${esc(d.note)}</div>` : '<div class="gris" style="margin-top:6px">La coordinatrice t\'enverra les infos sur l\'élève.</div>'}`
         : pos ? `<div class="etat">✓ Tu es positionnée</div><div class="gris">La coordinatrice choisit et te prévient par mail.</div><button class="second" onclick="candidat('retrait','${d.id}')">Retirer ma proposition</button>`
