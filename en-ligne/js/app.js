@@ -3277,4 +3277,6 @@ if (window.__dataJustRefreshed) { save(); setTimeout(() => toast('Données mises
   document.addEventListener('visibilitychange', () => { if (!document.hidden) verifier(); });
 })();
 window.PAS = { get state() { return S; }, save, render, numeroter: () => numeroterFiches(S), ficheConcernee: e => ficheConcernee(S, e), quinzaineDe, dureeUnique, chevauchements, apercu: apercuEleve, libDisp, sansNomEleve, ppsSummary };
+// 06/12 : module « Outils de planification » (js/planif.js). L'appli Mac prend le code sur GitHub : on le charge d'ici, une seule fois.
+if (!window.PLANIF_CHARGE && window.COCKPIT_CODE_SOURCE) { const s = document.createElement('script'); s.src = (window.COCKPIT_CODE_SOURCE === 'github' ? 'https://cecilehanan-prog.github.io/cockpit-coordo/' : '') + 'js/planif.js?t=' + Date.now(); document.body.appendChild(s); }
 })();
