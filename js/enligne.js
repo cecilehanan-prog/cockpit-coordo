@@ -13,8 +13,9 @@
 const jourIso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const equipeA = () => (S().aesh || []).filter(a => !(a.dateSortie && jourIso() >= a.dateSortie));
 const ORIGINE = 'https://enligne.coordo'; // adresse « interne » : jamais contactée, interceptée ci-dessous
-// toujours l'adresse Netlify, quel que soit l'endroit où le cockpit est ouvert (appli Mac, ancienne adresse github.io…)
-const BASE = 'https://cockpit-coordo.netlify.app/';
+// 07/12 : toujours l'adresse github.io (à jour toute seule), quel que soit l'endroit où le cockpit est ouvert (appli Mac, Netlify…).
+// Les anciens liens en cockpit-coordo.netlify.app sont renvoyés vers github.io par la page de renvoi déposée sur Netlify (#… conservé).
+const BASE = 'https://cecilehanan-prog.github.io/cockpit-coordo/';
 const fetchOrig = window.fetch.bind(window);
 /* 26/11 : compteur des enregistrements envoyés à Firebase par CET appareil, par jour (offre gratuite : 20 000 par jour pour tout le projet).
    Affiché dans la fenêtre Synchro, pour trouver ce qui consomme. Rien n'est envoyé : c'est gardé sur l'appareil. */
