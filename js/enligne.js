@@ -150,14 +150,17 @@ async function republierUneFois(db, cfg, ctx) {
   const F = S().fiches || {}, siteFiches = () => String(F.site || 'https://fiches-eleves.netlify.app/').replace(/\/?$/, '/');
   const lienFiche = n => window.fichesEnLigne && F.code ? window.fichesEnLigne.lien(cfg.e, n) : siteFiches() + '#' + n;
   const numEleve = crId => { const c = (S().creneaux || []).find(x => x.id === crId); return (c && (F.codes || {})[c.eleveId]) || ''; };
-  const occ = (pub && pub.occurrences || []).filter(o => o.date >= auj()).map(o => { const p = prises[o.id]; return { id: o.id, creneauId: o.creneauId, date: o.date, debut: o.debut, fin: o.fin, semaine: o.semaine || '', eleve: numEleve(o.creneauId), fiche: numEleve(o.creneauId) ? lienFiche(numEleve(o.creneauId)) : '', site: o.site || '', matiere: o.matiere || '', absent: nomA(o.absentId), prisPar: p && !p.annulee ? p.aeshId : null, prisParNom: p && !p.annulee ? nomA(p.aeshId) : '' }; });
+  const occ = (pub && pub.occurrences || []).filter(o => o.date >= auj()).map(o => { const p = prises[o.id]; return { id: o.id, creneauId: o.creneauId, date: o.date, debut: o.debut, fin: o.fin, semaine: o.semaine || '', eleve: numEleve(o.creneauId), fiche: numEleve(o.creneauId) ? lienFiche(numEleve(o.creneauId)) : '', site: o.site || '', matiere: o.matiere || '', absent: nomA(o.absentId), prisPar: p && !p.annulee ? p.aeshId : null, prisParNom: p && !p.annulee ? nomA(p.aeshId) : '',
+    // 07/12 : RENFORT (la collègue est présente, on vient l'aider). Champs lus par le nouvel equipe.html ; l'ancien (Netlify) affiche « remplace … » : le texte ci-dessus est donc adapté.
+    ...(o.renfort ? { renfort: o.renfort, renfortId: o.renfortId || '', aideId: o.absentId, aide: nomA(o.absentId), place: o.place || 1, places: o.places || 1, note: o.note || '', matiereSeule: o.matiere || '', matiere: 'RENFORT (' + o.renfort + ')' + (o.matiere ? ' · ' + o.matiere : ''), absent: nomA(o.absentId) + ' (elle est présente, viens l\'aider)' } : {}) }; });
   const aEnvoyer = [], aMettre = {}; let n = 0;
   for (const a of equipeA()) {
     const cle = conf.membres[a.id]; if (!cle) continue;
     const dem = D.filter(d => d.date >= auj() && (d.statut === 'proposee' && (!d.visibleA || d.visibleA.includes(a.id)) || d.statut === 'acceptee' && d.aeshId === a.id))
-      .map(d => ({ id: d.id, date: d.date, debut: d.debut, fin: d.fin, classe: d.classe || '', salle: d.salle || '', type: d.type || '', prof: d.profNom || '', statut: d.statut, positionne: !!(cand[d.id] && cand[d.id][a.id]), validee: d.statut === 'acceptee' && d.aeshId === a.id, desiste: d.statut === 'acceptee' && d.aeshId === a.id && !!cand[d.id] && cand[d.id][a.id] === false, note: d.statut === 'acceptee' && d.aeshId === a.id && d.liberee && d.date >= auj() && !(cand[d.id] && cand[d.id][a.id] === false) ? (d.note || '') : '' }));
+      .map(d => ({ id: d.id, date: d.date, debut: d.debut, fin: d.fin, classe: d.classe || '', salle: d.salle || '', type: d.type || '', prof: d.profNom || '', duree: estUrg(d) ? ((/^Durée prévue : ([^.]{1,40})\./.exec(d.commentaire || '') || [])[1] || '') : '', statut: d.statut, positionne: !!(cand[d.id] && cand[d.id][a.id]), validee: d.statut === 'acceptee' && d.aeshId === a.id, desiste: d.statut === 'acceptee' && d.aeshId === a.id && !!cand[d.id] && cand[d.id][a.id] === false, note: d.statut === 'acceptee' && d.aeshId === a.id && d.liberee && d.date >= auj() && !(cand[d.id] && cand[d.id][a.id] === false) ? (d.note || '') : '' }));
     const occupations = (S().creneaux || []).filter(c => c.aeshId === a.id || c.remplacantId === a.id).map(c => ({ jour: c.jour, debut: c.debut, fin: c.fin, groupe: c.groupe || null }));
-    const doc = { aeshId: a.id, nom: a.nom, absente: !!(a.statut && a.statut !== 'Actif'), creneaux: occ, demandes: dem, occupations, quinzaines: (pub && pub.quinzaines) || {} };
+    const doc = { aeshId: a.id, nom: a.nom, absente: !!(a.statut && a.statut !== 'Actif'), creneaux: occ.filter(o => !(o.renfort && o.aideId === a.id)), // une AESH ne voit pas les renforts demandés pour elle-même
+      demandes: dem, occupations, quinzaines: (pub && pub.quinzaines) || {} };
     const h = JSON.stringify(doc); if (dernierHash[cle] === h) continue; aMettre[cle] = h;
     aEnvoyer.push({ path: racine(db, cfg).collection('membres').doc(cle).path, data: Object.assign(doc, { maj: new Date().toISOString() }) }); n++;
   }
@@ -190,7 +193,8 @@ function mail(to, sujet, corps, bcc) {
   setTimeout(() => { location.href = 'mailto:' + (to || '') + '?' + q; }, 50);
 }
 const emailA = id => ((S().aesh || []).find(a => a.id === id) || {}).email || '';
-const libD = d => `${jourDe(d.date)} ${frD(d.date)}, ${hh(d.debut)}–${hh(d.fin)}, classe ${d.classe}, salle ${d.salle}`;
+const estUrg = d => /^urgence/i.test(String((d && d.type) || '')); // 07/12 : demande d'aide urgente de la direction (urgence.html)
+const libD = d => estUrg(d) ? `à partir du ${jourDe(d.date)} ${frD(d.date)}, classe ${d.classe}${d.salle ? ', salle ' + d.salle : ''}` : `${jourDe(d.date)} ${frD(d.date)}, ${hh(d.debut)}–${hh(d.fin)}, classe ${d.classe}, salle ${d.salle}`;
 const SIGNATURE = '\n\nCécile BODIN\nCoordination AESH';
 
 async function api(chemin, corps) {
@@ -261,7 +265,7 @@ async function api(chemin, corps) {
       const vis = dec === 'proposer' && corps.aeshIds && corps.aeshIds.length ? corps.aeshIds : null;
       await dref.update(Object.assign({ statut: 'proposee', visibleA: vis }, d.statut === 'acceptee' ? { aeshId: null, aesh: '', liberee: false, note: '' } : {})); await membresAJour(); await republier(db, cfg, {});
       if (corps.prevenir) { const cibles = equipeA().filter(a => a.email && !(a.statut && a.statut !== 'Actif') && (!vis || vis.includes(a.id)) && !(dec === 'elargir' && d.visibleA && d.visibleA.includes(a.id)));
-        mail('', 'Demande d\'accompagnement : ' + frD(d.date) + ' ' + hh(d.debut), `Bonjour,\n\nUn.e enseignant.e demande une AESH le ${libD(d)} (${d.type}).\n\nSi tu es disponible, positionne-toi dans ton lien personnel de l'équipe (rubrique « Demandes »).\n\nMerci !` + SIGNATURE, cibles.map(a => a.email).join(',')); }
+        mail('', estUrg(d) ? 'URGENT : aide AESH demandée à partir du ' + frD(d.date) : 'Demande d\'accompagnement : ' + frD(d.date) + ' ' + hh(d.debut), estUrg(d) ? `Bonjour,\n\nURGENT : la direction demande une AESH ${libD(d)} (${d.type}).${d.commentaire ? '\n' + d.commentaire : ''}\n\nSi tu peux aider, positionne-toi vite dans ton lien personnel de l'équipe (rubrique « Demandes »).\n\nMerci !` + SIGNATURE : `Bonjour,\n\nUn.e enseignant.e demande une AESH le ${libD(d)} (${d.type}).\n\nSi tu es disponible, positionne-toi dans ton lien personnel de l'équipe (rubrique « Demandes »).\n\nMerci !` + SIGNATURE, cibles.map(a => a.email).join(',')); }
       return { message: vis ? 'Proposée à ' + vis.length + ' AESH' : 'Proposée à toute l\'équipe' };
     }
     if (dec === 'accepter') {
@@ -314,6 +318,11 @@ window.enligneLiensEquipe = async () => { const cfg = cfgEnLigne(); if (!cfg) re
 const PAGES = 'https://cecilehanan-prog.github.io/cockpit-coordo/';
 const lienAccueil = cfg => `${PAGES}acces.html#e=${cfg.e}`;
 const lienProfsQR = cfg => `${PAGES}demande.html#e=${cfg.e}&k=${cfg.kProf}`;
+// 07/12 : page « aide urgente » réservée à la direction (lien envoyé seulement à la direction et aux adjoints ; il permet seulement d'envoyer une demande)
+const lienUrgence = cfg => `${PAGES}urgence.html#e=${cfg.e}&k=${cfg.kProf}`;
+window.enligneLienUrgence = () => { const cfg = cfgEnLigne(); if (!cfg) return; const l = lienUrgence(cfg);
+  fenetre(`<h2>🚨 Lien « aide urgente » pour la direction</h2><p class="small muted">À envoyer <b>seulement</b> à la direction et aux adjoints du collège et du lycée. Ils y trouvent un gros bouton rouge : élève avec un bras cassé, difficulté passagère… La demande arrive tout de suite dans ton cockpit (pastille rouge et alerte, rubrique « DS demande d'accompagnement », marquée URGENT). Le lien permet seulement d'envoyer une demande : il ne montre rien d'autre.</p><p style="word-break:break-all"><a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a></p><button class="btn primary" onclick="enligneCopier('${esc(l)}',this)">Copier le lien</button> <button class="btn" onclick="enligneMailUrgence()">Préparer un mail</button>`);
+  window.enligneMailUrgence = () => mail('', 'AESH : demander une aide urgente pour un élève', "Bonjour,\n\nQuand un élève doit être aidé rapidement par une AESH (bras ou main blessé, difficulté passagère…), vous pouvez nous le demander en un clic avec ce lien, réservé à la direction :\n" + l + "\n\nAstuce : ouvrez-le sur votre téléphone puis « Ajouter à l'écran d'accueil ». Merci de ne pas écrire le nom de l'élève dans la demande : je vous recontacte aussitôt.\n\nBien cordialement," + SIGNATURE); };
 window.enligneQR = async () => {
   const cfg = cfgEnLigne(); if (!cfg) { toast("Active d'abord l'appli en ligne"); return; }
   /* 30/11 : affichée DANS le cockpit (cadre plein écran avec « Revenir au cockpit » en haut), et non plus dans une nouvelle
@@ -383,12 +392,12 @@ function carte() {
   const cfg = cfgEnLigne(), relie = cfg && S().serveur && S().serveur.url === ORIGINE;
   return `<div class="card no-print" id="enligne-carte" style="margin-bottom:14px;border-left:4px solid var(--${relie ? 'ok' : 'warn'})"><h2 style="margin-top:0">Appli en ligne de l'équipe <span class="pill ${relie ? 'ok' : 'warn'}">${relie ? 'activée' : 'à activer'}</span></h2>
     ${relie ? `<p class="small muted" style="margin:0 0 8px">Les demandes des profs arrivent ici, et les AESH prennent les créneaux depuis leur téléphone. Quand tu proposes, valides ou déclares une absence, Cockpit ouvre un mail prêt à envoyer.</p>
-      <button class="btn sm primary" onclick="enligneLiensEquipe()">Liens de l'équipe</button> <button class="btn sm" onclick="enligneLienProfs()">Lien pour les profs</button> <button class="btn sm primary" onclick="enligneQR()">QR codes à afficher</button> <button class="btn sm" onclick="enligneVerifier(this)">Vérifier maintenant</button>${'Notification' in window && Notification.permission === 'default' ? ` <button class="btn sm" onclick="Notification.requestPermission().then(() => window.PAS.render())">Activer les notifications</button>` : ''}
+      <button class="btn sm primary" onclick="enligneLiensEquipe()">Liens de l'équipe</button> <button class="btn sm" onclick="enligneLienProfs()">Lien pour les profs</button> <button class="btn sm" style="border-color:#C0392B;color:#C0392B" onclick="enligneLienUrgence()">🚨 Lien direction (aide urgente)</button> <button class="btn sm primary" onclick="enligneQR()">QR codes à afficher</button> <button class="btn sm" onclick="enligneVerifier(this)">Vérifier maintenant</button>${'Notification' in window && Notification.permission === 'default' ? ` <button class="btn sm" onclick="Notification.requestPermission().then(() => window.PAS.render())">Activer les notifications</button>` : ''}
       <div class="small" id="enligne-etat" style="margin-top:8px">${etatTexte()}</div>`
     : `<p class="small muted" style="margin:0 0 8px">Remplace l'ancienne appli. Il faut que la Synchro soit connectée sur cet appareil. À faire une seule fois : ensuite c'est actif sur tous tes appareils.</p><button class="btn sm primary" onclick="enligneActiver()">Activer l'appli en ligne</button>`}</div>`;
 }
 function injecter() {
-  if (!/^#\/(absences|evals)/.test(location.hash)) return;
+  if (!/^#\/(absences|evals|renforts)/.test(location.hash)) return;
   const p = $('#page'); if (!p || p.querySelector('#enligne-carte') || !S()) return;
   p.insertAdjacentHTML('afterbegin', carte());
 }

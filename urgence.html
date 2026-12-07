@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Aide urgente AESH</title><meta name="theme-color" content="#C0392B">
+<meta name="apple-mobile-web-app-title" content="Aide AESH">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="icons/icone-32.png">
+<!-- 07/12/2026 : page réservée à la direction (lien envoyé seulement à la direction et aux adjoints).
+     Un gros bouton rouge, un formulaire très court : la demande arrive dans le cockpit de la coordinatrice (pastille + alerte),
+     dans la rubrique « DS demande d'accompagnement », marquée URGENT. Même enregistrement que les demandes des profs :
+     règles Firebase inchangées. Aucun nom d'élève n'est demandé (il est donné ensuite par mail ou de vive voix). -->
+<style>
+:root{--bleu:#37667F;--rouge:#C0392B;--fond:#F3F6F8;--texte:#1F2A33;--gris:#5C6B77;--ligne:#D5DDE3;--carte:#fff;--ok:#2E7D4F;--err:#C0392B}
+@media (prefers-color-scheme:dark){:root{--fond:#12181D;--texte:#E7EDF1;--gris:#9DAAB4;--ligne:#2A353D;--carte:#1A2228;--ok:#6CC28F;--err:#F07B6E}}
+*{box-sizing:border-box}body{margin:0;padding-bottom:60px;background:var(--fond);color:var(--texte);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{background:var(--rouge);color:#fff;padding:14px 16px;font-weight:650;font-size:17px}
+main{max-width:560px;margin:0 auto;padding:16px}
+.carte{background:var(--carte);border:1px solid var(--ligne);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--ligne);border-radius:10px;background:var(--carte);color:var(--texte)}
+.ligne{display:flex;gap:10px}.ligne>div{flex:1;min-width:0}
+.choix{display:flex;flex-wrap:wrap;gap:8px}.choix button{width:auto;margin:0;flex:1 1 auto;padding:11px 12px;font-size:15px;background:var(--carte);color:var(--texte);border:2px solid var(--ligne);border-radius:12px;font-weight:600}
+.choix button.on{border-color:var(--rouge);background:#FDECEA;color:#8E1F14}
+@media (prefers-color-scheme:dark){.choix button.on{background:#3A1A17;color:#F7B9B1}}
+button{margin-top:18px;width:100%;font:inherit;font-size:17px;padding:14px;border:0;border-radius:12px;background:var(--rouge);color:#fff;font-weight:700}
+button:disabled{opacity:.6}.gris{color:var(--gris);font-size:14px}.err{color:var(--err);font-weight:600}.ok{color:var(--ok);font-weight:700;font-size:19px}
+.rouge{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:min(78vw,300px);height:min(78vw,300px);border-radius:50%;margin:26px auto 18px;font-size:24px;line-height:1.2;box-shadow:0 10px 30px rgba(192,57,43,.35),inset 0 -8px 0 rgba(0,0,0,.15)}
+.rouge span{font-size:56px;line-height:1}.cache{display:none}
+</style></head><body><header>Aide urgente — équipe AESH</header><main id="m"><div class="carte gris">Chargement…</div></main>
+<script src="js/sync-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+window.alert = m => { const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px';
+  w.innerHTML = '<div class="carte" role="alertdialog" style="max-width:420px;width:100%;margin:0"><div class="boite-texte" style="white-space:pre-line"></div><button type="button">OK</button></div>';
+  w.querySelector('.boite-texte').textContent = String(m == null ? '' : m); const b = w.querySelector('button'); b.onclick = () => w.remove(); document.body.appendChild(w); b.focus(); };
+const M = document.getElementById('m'), P = new URLSearchParams(location.hash.slice(1));
+const E = P.get('e'), K = P.get('k'), MEM = 'demande-aesh-direction';
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lire = () => { try { return JSON.parse(localStorage.getItem(MEM)) || {}; } catch (e) { return {}; } };
+const p2 = n => String(n).padStart(2, '0'), iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, auj = iso(new Date()), dem = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return iso(d); })();
+const BESOINS = ['Bras ou main blessé(e)', 'Difficulté temporaire', 'Malaise / état de santé', 'Autre'];
+const QUAND = [['auj', "Aujourd'hui"], ['dem', 'Demain'], ['date', 'Autre date']];
+const DUREES = ["Aujourd'hui seulement", 'Quelques jours', '1 à 3 semaines', 'Plus longtemps', 'Je ne sais pas encore'];
+let choix = { besoin: BESOINS[0], quand: 'auj', duree: DUREES[1] };
+function accueil() {
+  M.innerHTML = `<p class="gris" style="text-align:center;margin:6px 0 0">Un élève doit être aidé rapidement (bras cassé, difficulté passagère…) ?</p>
+    <button class="rouge" onclick="formulaire('')"><span>🚨</span>Demander une aide urgente</button>
+    <p class="gris" style="text-align:center">La coordinatrice AESH est prévenue tout de suite et vous répond par mail.</p>`;
+}
+const puces = (nom, L, val) => `<div class="choix" data-n="${nom}">${L.map(x => { const [v, t] = Array.isArray(x) ? x : [x, x]; return `<button type="button" data-v="${esc(v)}" class="${v === val ? 'on' : ''}">${esc(t)}</button>`; }).join('')}</div>`;
+function formulaire(msg) {
+  const m = lire();
+  M.innerHTML = `<div class="carte">${msg ? '<p class="err" style="margin-top:0">' + esc(msg) + '</p>' : ''}
+  <form id="f"><label style="margin-top:0">Quel besoin ?</label>${puces('besoin', BESOINS, choix.besoin)}
+  <div class="ligne"><div><label for="classe">Classe</label><input id="classe" required maxlength="40" placeholder="4e 2"></div><div><label for="salle">Salle <span class="gris">(si connue)</span></label><input id="salle" maxlength="40" placeholder="B204"></div></div>
+  <label>À partir de quand ?</label>${puces('quand', QUAND, choix.quand)}<input id="date" type="date" min="${auj}" value="${auj}" class="${choix.quand === 'date' ? '' : 'cache'}" style="margin-top:8px">
+  <label>Pendant combien de temps ?</label>${puces('duree', DUREES, choix.duree)}
+  <label for="com">Précisions <span class="gris">(facultatif)</span></label><textarea id="com" rows="3" maxlength="380" placeholder="Ex. il ne peut pas écrire : besoin d'un scripteur en cours. Sans nom d'élève : vous nous le direz par mail."></textarea>
+  <div class="ligne"><div><label for="nom">Votre nom</label><input id="nom" required maxlength="80" value="${esc(m.nom || '')}" autocomplete="name"></div><div><label for="mail">Votre e-mail</label><input id="mail" type="email" required maxlength="120" value="${esc(m.mail || '')}" autocomplete="email"></div></div>
+  <button id="go">Envoyer la demande urgente</button></form></div><p class="gris" style="text-align:center"><a href="#" onclick="accueil();return false" style="color:inherit">‹ Retour</a></p>`;
+  M.querySelectorAll('.choix').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => {
+    choix[g.dataset.n] = b.dataset.v; g.querySelectorAll('button').forEach(x => x.className = x === b ? 'on' : '');
+    if (g.dataset.n === 'quand') document.getElementById('date').className = b.dataset.v === 'date' ? '' : 'cache'; }));
+  document.getElementById('f').onsubmit = envoyer; document.getElementById('classe').focus();
+}
+async function envoyer(ev) {
+  ev.preventDefault(); const v = id => document.getElementById(id).value.trim(), b = document.getElementById('go');
+  const date = choix.quand === 'auj' ? auj : choix.quand === 'dem' ? dem : v('date'); if (!date || date < auj) { alert('Choisissez une date à venir.'); return; }
+  b.disabled = true; b.textContent = 'Envoi…';
+  const com = `Durée prévue : ${choix.duree}.${v('com') ? ' ' + v('com') : ''}`.slice(0, 500);
+  const d = { k: K, statut: 'nouvelle', profNom: v('nom'), profEmail: v('mail'), type: 'Urgence : ' + choix.besoin, date, debut: '08:00', fin: '17:00', classe: v('classe'), salle: v('salle'), notifie: false, commentaire: com, creeLe: new Date().toISOString() };
+  try {
+    await firebase.firestore().collection('enligne').doc(E).collection('demandes').add(d);
+    try { localStorage.setItem(MEM, JSON.stringify({ nom: d.profNom, mail: d.profEmail })); } catch (e) {}
+    M.innerHTML = `<div class="carte"><p class="ok" style="margin-top:0">Demande urgente envoyée ✓</p><p>${esc(choix.besoin)} · classe ${esc(d.classe)}${d.salle ? ', salle ' + esc(d.salle) : ''} · à partir du ${d.date.split('-').reverse().join('/')} · ${esc(choix.duree.toLowerCase())}.</p><p class="gris">La coordinatrice AESH vous répond à ${esc(d.profEmail)}. Pensez à lui donner le nom de l'élève par mail ou de vive voix.</p><button onclick="accueil()">Terminé</button></div>`;
+  } catch (e) { b.disabled = false; b.textContent = 'Envoyer la demande urgente'; alert("La demande n'est pas partie. Vérifiez la connexion internet, puis réessayez."); }
+}
+if (!E || !K || !window.COCKPIT_FIREBASE || !window.firebase) M.innerHTML = '<div class="carte"><p class="err">Ce lien est incomplet ou la page n\'a pas pu se charger.</p><p class="gris">Vérifiez la connexion internet, ou redemandez le lien à la coordinatrice AESH.</p></div>';
+else { firebase.initializeApp(window.COCKPIT_FIREBASE); accueil(); }
+</script></body></html>
