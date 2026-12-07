@@ -488,3 +488,11 @@ function afficherSiFiches() {
 window.addEventListener('hashchange', afficherSiFiches);
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(afficherSiFiches, 0)); else setTimeout(afficherSiFiches, 0);
 })();
+// 07/12 : rubrique « Examens » (js/examens-commun.js puis js/examens.js). L'appli Mac prend le code sur GitHub : on le charge d'ici, une seule fois.
+(function () {
+  if (window.EXAMENS_CHARGE || window.EXAMENS_EN_COURS) return; window.EXAMENS_EN_COURS = true;
+  const base = window.COCKPIT_CODE_SOURCE === 'github' ? 'https://cecilehanan-prog.github.io/cockpit-coordo/' : '';
+  const v = window.COCKPIT_CODE_SOURCE ? 't=' + Date.now() : 'v=20261207a';
+  const charger = f => new Promise(ok => { const s = document.createElement('script'); s.src = base + f + '?' + v; s.onload = s.onerror = ok; document.body.appendChild(s); });
+  charger('js/examens-commun.js').then(() => window.EXAMENS_COMMUN && charger('js/examens.js'));
+})();
