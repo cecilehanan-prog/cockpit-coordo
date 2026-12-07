@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Examens · AESH</title><meta name="theme-color" content="#37667F">
+<meta name="apple-mobile-web-app-title" content="Examens AESH">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" href="icons/icone-32.png">
+<!-- Examens (07/12/2026) : page réservée à la direction. Aucune donnée dans ce fichier.
+     La direction saisit ses examens (épreuves, élèves, aménagements) ; tout est CHIFFRÉ avec le code direction avant d'être envoyé
+     (Firestore enligne/{e}/examens/{empreinte du code}). La coordinatrice AESH place les AESH dans Cockpit et les valide :
+     elles apparaissent alors ici, en face de chaque élève. -->
+<style>
+:root{--bleu:#37667F;--bleu-c:#E6EEF3;--fond:#F3F6F8;--texte:#1F2A33;--gris:#5C6B77;--ligne:#D5DDE3;--carte:#fff;--ok:#2E7D4F;--ok-c:#E3F4EA;--err:#C0392B;--warn:#8A5A00;--warn-c:#FFF3D6;--aide:#7A3E9D;--aide-c:#F2E9FB}
+@media (prefers-color-scheme:dark){:root{--bleu-c:#1E2E38;--fond:#12181D;--texte:#E7EDF1;--gris:#9DAAB4;--ligne:#2A353D;--carte:#1A2228;--ok:#6CC28F;--ok-c:#16301F;--err:#F07B6E;--warn:#F2C46D;--warn-c:#33270F;--aide:#C9A6EC;--aide-c:#2A2140}}
+*{box-sizing:border-box}body{margin:0;padding-bottom:80px;background:var(--fond);color:var(--texte);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{background:var(--bleu);color:#fff;padding:12px 16px;font-weight:650;font-size:17px;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px}
+header .etat{margin-left:auto;font-weight:500;font-size:13px;opacity:.9;white-space:nowrap}
+main{max-width:760px;margin:0 auto;padding:16px}
+.carte{background:var(--carte);border:1px solid var(--ligne);border-radius:14px;padding:16px;margin-bottom:14px}
+h1{font-size:24px;margin:0 0 4px;line-height:1.2}h2{font-size:19px;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+h2 .n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bleu);color:#fff;font-size:15px;flex:none}
+.gris{color:var(--gris);font-size:14px}.err{color:var(--err);font-weight:600}.ok{color:var(--ok);font-weight:650}
+input,select,textarea{font:inherit;padding:10px 12px;border:1px solid var(--ligne);border-radius:10px;background:var(--carte);color:var(--texte);width:100%}
+textarea{min-height:90px;resize:vertical}
+button{font:inherit;cursor:pointer}
+.btn{font-size:16px;padding:11px 16px;border:0;border-radius:10px;background:var(--bleu);color:#fff;font-weight:600}
+.btn.large{width:100%;font-size:17px;padding:13px}
+.btn.clair{background:var(--bleu-c);color:var(--texte)}
+.lien{background:none;border:0;color:var(--bleu);padding:6px 0;font-size:15px;font-weight:600;text-decoration:underline}
+@media (prefers-color-scheme:dark){.lien{color:#7FB2CF}}
+.types{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.types button{padding:16px 10px;border-radius:12px;border:1.5px solid var(--ligne);background:var(--carte);color:var(--texte);font-size:17px;font-weight:650}
+.types button.on{background:var(--bleu);border-color:var(--bleu);color:#fff}
+.ex{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--ligne);background:var(--carte);color:var(--texte);border-radius:12px;padding:14px;margin-bottom:10px}
+.ex b{font-size:18px;display:block}.ex .fl{margin-left:auto;font-size:22px;color:var(--gris)}
+/* épreuves */
+.ep{display:grid;grid-template-columns:150px minmax(0,1fr) 96px 96px 90px 36px;gap:6px;align-items:center;margin-bottom:6px}
+.ep input{padding:9px 8px}.ep .x{border:0;background:none;color:var(--gris);font-size:22px;padding:0}
+.ep-tete{display:grid;grid-template-columns:150px minmax(0,1fr) 96px 96px 90px 36px;gap:6px;font-size:12px;color:var(--gris);font-weight:600;text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px}
+@media (max-width:640px){.ep-tete{display:none}.ep{grid-template-columns:1fr 1fr;padding:10px;border:1px solid var(--ligne);border-radius:12px;margin-bottom:10px}.ep .mat{grid-column:1/-1;order:-1}.ep .x{justify-self:end}}
+.jour-sep{font-size:13px;font-weight:700;color:var(--bleu);margin:12px 0 6px;text-transform:capitalize}
+@media (prefers-color-scheme:dark){.jour-sep{color:#7FB2CF}}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+/* élèves */
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.sugg button{border:1.5px dashed var(--bleu);background:var(--carte);color:var(--texte);border-radius:999px;padding:8px 14px;font-size:15px}
+.el{border:1px solid var(--ligne);border-radius:14px;padding:12px 14px;margin-bottom:12px;background:var(--carte)}
+.el-t{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.el-t b{font-size:18px}.el-t .x{margin-left:auto;border:0;background:none;color:var(--gris);font-size:14px;text-decoration:underline}
+.fam{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.fam>span{font-size:12px;color:var(--gris);font-weight:700;width:100%;text-transform:uppercase;letter-spacing:.03em}
+.ch{border:1.5px solid var(--ligne);background:var(--carte);color:var(--texte);border-radius:999px;padding:7px 13px;font-size:15px}
+.ch.on{background:var(--bleu);border-color:var(--bleu);color:#fff;font-weight:600}
+.ch.aide.on{background:var(--aide);border-color:var(--aide)}
+.autre{margin-top:8px}
+.resume{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.resume .ch{font-size:14px;padding:4px 10px}
+.el.ouvert{border:2px solid var(--bleu)}
+.aesh{margin-top:10px;padding:8px 12px;border-radius:10px;font-size:15px}
+.aesh.oui{background:var(--ok-c);color:var(--ok);font-weight:650}.aesh.att{background:var(--warn-c);color:var(--warn)}.aesh.non{background:var(--fond);color:var(--gris)}
+.copier{border:0;background:none;color:var(--bleu);font-size:14px;padding:4px 0;text-decoration:underline}
+@media (prefers-color-scheme:dark){.copier{color:#7FB2CF}}
+details{margin-top:6px}summary{cursor:pointer;font-weight:600;color:var(--bleu)}
+@media (prefers-color-scheme:dark){summary{color:#7FB2CF}}
+.role li{margin:4px 0}
+.bandeau{background:var(--ok-c);color:var(--ok);padding:10px 14px;border-radius:10px;font-weight:600;margin-bottom:12px}
+.boite{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.boite .carte{max-width:440px;width:100%;margin:0}
+</style></head><body><header><span id="titre">Examens · équipe AESH</span><span class="etat" id="etat"></span></header><main id="m"><div class="carte gris">Chargement…</div></main>
+<script src="js/sync-config.js"></script>
+<script src="js/examens-commun.js?v=20261207a"></script>
+<script>
+'use strict';
+const X = window.EXAMENS_COMMUN, M = document.getElementById('m'), ETAT = document.getElementById('etat');
+const P = new URLSearchParams(location.hash.slice(1)), E = P.get('e'), K_CODE = 'examens-code-direction';
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lireLS = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const garderLS = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} };
+const uid = p => p + Math.random().toString(36).slice(2, 10);
+// messages dans la page (les fenêtres du navigateur sont bloquées dans une appli installée)
+function boite(texte, boutons) {
+  return new Promise(ok => { const w = document.createElement('div'); w.className = 'boite';
+    w.innerHTML = '<div class="carte" role="alertdialog"><p style="margin-top:0;white-space:pre-line"></p><div class="actions"></div></div>';
+    w.querySelector('p').textContent = texte;
+    (boutons || [['OK', true]]).forEach(([l, v, clair]) => { const b = document.createElement('button'); b.className = 'btn' + (clair ? ' clair' : ''); b.textContent = l; b.onclick = () => { w.remove(); ok(v); }; w.querySelector('.actions').appendChild(b); });
+    document.body.appendChild(w); w.querySelector('button').focus(); });
+}
+let CODE = '', INDEX = { examens: [] }, SUIVIS = null, EX = null, PLAN = null, vue = 'liste';
+
+/* ---------- code direction ---------- */
+function demanderCode(msg) {
+  vue = 'code'; ETAT.textContent = '';
+  M.innerHTML = `<div class="carte"><h1>Code direction</h1><p class="gris">Tape le code donné par la coordinatrice AESH. Cet appareil s'en souviendra.</p>${msg ? '<p class="err">' + esc(msg) + '</p>' : ''}
+    <form id="f"><input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="mot-mot-mot-123" required style="font-size:18px"><button class="btn large" style="margin-top:12px">Ouvrir</button></form></div>`;
+  document.getElementById('f').onsubmit = ev => { ev.preventDefault(); ouvrir(document.getElementById('code').value); };
+}
+async function ouvrir(code) {
+  M.innerHTML = '<div class="carte gris">Ouverture…</div>';
+  try {
+    const idx = await X.lire(E, await X.IDS.index(code), code);
+    if (!idx) { // le tout premier passage : on vérifie que le code est bien celui de la coordinatrice (élèves suivis publiés par Cockpit)
+      const s = await X.lire(E, await X.IDS.suivis(code), code).catch(() => null);
+      if (!s) { garderLS(K_CODE, ''); return demanderCode('Ce code n\'est pas reconnu. Vérifie-le auprès de la coordinatrice AESH.'); }
+    }
+    CODE = code; garderLS(K_CODE, code); INDEX = idx || { examens: [] };
+    SUIVIS = await X.lire(E, await X.IDS.suivis(code), code).catch(() => null);
+    liste();
+  } catch (e) {
+    if (/decrypt|operation|OperationError/i.test(String(e && (e.name + e.message)))) { garderLS(K_CODE, ''); return demanderCode('Ce code ne marche pas. Vérifie-le auprès de la coordinatrice AESH.'); }
+    demanderCode('Pas de connexion internet ou page indisponible. Réessaie dans un instant.');
+  }
+}
+
+/* ---------- liste des examens ---------- */
+function liste() {
+  vue = 'liste'; EX = null; ETAT.textContent = '';
+  const L = (INDEX.examens || []).filter(x => !x.supprime).sort((a, b) => (a.debut || '9') < (b.debut || '9') ? -1 : 1);
+  M.innerHTML = `<div class="carte"><h1>Examens</h1><p class="gris">Préparez ici chaque examen : les épreuves, les élèves et leurs aménagements. L'équipe AESH place une AESH en face de chaque élève qui a une aide humaine, puis vous la voyez ici.</p>
+    <button class="btn large" id="nv">+ Préparer un examen</button></div>
+    ${L.map(x => `<button class="ex" data-id="${esc(x.id)}"><div><b>${esc(x.titre)}</b><span class="gris">${x.debut ? esc(X.dateCourte(x.debut)) + (x.fin && x.fin !== x.debut ? ' au ' + esc(X.dateCourte(x.fin)) : '') + ' · ' : ''}${x.n || 0} élève${(x.n || 0) > 1 ? 's' : ''}</span></div><span class="fl">›</span></button>`).join('') || '<p class="gris" style="text-align:center">Aucun examen pour l\'instant.</p>'}
+    <p style="text-align:center"><button class="lien" id="oubli">Changer de code</button></p>`;
+  document.getElementById('nv').onclick = nouveau;
+  M.querySelectorAll('.ex').forEach(b => b.onclick = () => ouvrirExamen(b.dataset.id));
+  document.getElementById('oubli').onclick = () => { garderLS(K_CODE, ''); CODE = ''; demanderCode(''); };
+}
+function nouveau() {
+  vue = 'nouveau'; let type = '', reprise = '';
+  const autres = (INDEX.examens || []).filter(x => !x.supprime);
+  const dessiner = () => {
+    M.innerHTML = `<div class="carte"><button class="lien" id="ret">‹ Retour</button><h1>Quel examen ?</h1>
+      <div class="types">${X.TYPES.map(t => `<button data-t="${t.id}" class="${type === t.id ? 'on' : ''}">${esc(t.nom)}</button>`).join('')}</div>
+      ${autres.length ? `<p style="margin:16px 0 6px;font-weight:600">Reprendre les élèves et leurs aménagements d'un autre examen ?</p>
+        <select id="rep"><option value="">Non, liste vide</option>${autres.map(x => `<option value="${esc(x.id)}" ${reprise === x.id ? 'selected' : ''}>${esc(x.titre)}</option>`).join('')}</select>` : ''}
+      <button class="btn large" id="go" style="margin-top:16px" ${type ? '' : 'disabled'}>Créer</button></div>`;
+    document.getElementById('ret').onclick = liste;
+    M.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { type = b.dataset.t; const r = document.getElementById('rep'); reprise = r ? r.value : ''; dessiner(); });
+    const r = document.getElementById('rep'); if (r) r.onchange = () => { reprise = r.value; };
+    document.getElementById('go').onclick = async () => {
+      const t = X.typeDe(type), an = new Date().getMonth() >= 7 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+      EX = { id: uid('E'), type, titre: t.nom + ' ' + an, epreuves: [], eleves: [], note: '', cree: new Date().toISOString() };
+      if (reprise) { try { const src = await X.lire(E, await X.IDS.examen(CODE, reprise), CODE); if (src) EX.eleves = (src.eleves || []).map(e => ({ ...e, id: uid('el') })); } catch (e) {} }
+      if (t.groupe === 'brevet') EX.epreuves = ['Français', 'Mathématiques', 'Histoire-géographie EMC', 'Sciences'].map(m => ({ id: uid('p'), date: '', matiere: m, debut: '', fin: '', salle: '' }));
+      PLAN = null; vue = 'examen'; dessinerExamen(); enregistrer(true);
+    };
+  };
+  dessiner();
+}
+
+/* ---------- un examen ---------- */
+async function ouvrirExamen(id) {
+  M.innerHTML = '<div class="carte gris">Ouverture…</div>';
+  try {
+    EX = await X.lire(E, await X.IDS.examen(CODE, id), CODE);
+    if (!EX) { await boite('Cet examen est introuvable.'); return liste(); }
+    PLAN = await X.lire(E, await X.IDS.plan(CODE, id), CODE).catch(() => null);
+    vue = 'examen'; dessinerExamen();
+  } catch (e) { await boite('Ouverture impossible : vérifie la connexion internet.'); liste(); }
+}
+// une AESH n'est montrée que si la coordinatrice l'a validée
+const aeshDe = el => PLAN && PLAN.aesh && PLAN.aesh[el.id];
+function lignesEpreuves() {
+  const L = EX.epreuves; let dernier = null;
+  return L.map(p => { const sep = p.date && p.date !== dernier ? `<div class="jour-sep">${esc(X.dateLongue(p.date))}</div>` : ''; dernier = p.date || dernier;
+    return sep + `<div class="ep" data-p="${esc(p.id)}">
+      <input type="date" data-k="date" value="${esc(p.date)}" aria-label="Date">
+      <input class="mat" data-k="matiere" value="${esc(p.matiere)}" list="mats" placeholder="Matière" aria-label="Matière">
+      <input type="time" data-k="debut" value="${esc(p.debut)}" step="300" aria-label="Début">
+      <input type="time" data-k="fin" value="${esc(p.fin)}" step="300" aria-label="Fin">
+      <input data-k="salle" value="${esc(p.salle)}" placeholder="Salle" aria-label="Salle">
+      <button class="x" data-del="${esc(p.id)}" title="Retirer" aria-label="Retirer l'épreuve">×</button></div>`; }).join('');
+}
+let OUVERT = null; // l'élève dont on règle les aménagements (un seul à la fois : la page reste courte)
+function carteEleve(el, i) {
+  const am = new Set(el.am || []), a = aeshDe(el), besoin = X.aideHumaine(el), ouvert = OUVERT === el.id;
+  const ligneAesh = `<div class="aesh ${a ? 'oui' : besoin ? 'att' : 'non'}">${a ? 'AESH : ' + esc(a) : besoin ? 'AESH : en attente de l\'équipe AESH' : 'Aucune aide humaine cochée : pas d\'AESH'}</div>`;
+  const tete = `<div class="el-t"><b>${esc(String(el.nom || '').toUpperCase())} ${esc(el.prenom)}</b><span class="gris">${esc(el.classe || 'classe ?')}</span><button class="x" data-rm="${esc(el.id)}">Retirer</button></div>`;
+  if (!ouvert) return `<div class="el ferme" data-el="${esc(el.id)}">${tete}
+    <div class="resume">${(el.am || []).map(id => `<span class="ch on${(X.amen(id) || {}).f === 'aide' ? ' aide' : ''}">${esc((X.amen(id) || {}).l || id)}</span>`).join('')}${el.autre ? `<span class="ch">${esc(el.autre)}</span>` : ''}${!(el.am || []).length && !el.autre ? '<span class="gris">Aucun aménagement saisi</span>' : ''}</div>
+    <button class="btn clair" data-ouvrir style="margin-top:8px">${(el.am || []).length ? 'Modifier les aménagements' : 'Saisir les aménagements'}</button>${ligneAesh}</div>`;
+  const fam = X.FAMILLES.map(([f, l]) => `<div class="fam"><span>${esc(l)}</span>${X.AMEN.filter(x => x.f === f).map(x => `<button class="ch${f === 'aide' ? ' aide' : ''}${am.has(x.id) ? ' on' : ''}" data-am="${x.id}" aria-pressed="${am.has(x.id)}">${esc(x.l)}</button>`).join('')}</div>`).join('');
+  const suivant = EX.eleves[i + 1];
+  return `<div class="el ouvert" data-el="${esc(el.id)}">${tete}
+    ${fam}<input class="autre" data-autre placeholder="Autre aménagement ou précision (facultatif)" value="${esc(el.autre || '')}">
+    ${i > 0 ? '<button class="copier" data-copie>Mêmes aménagements que l\'élève au-dessus</button>' : ''}
+    <div class="actions"><button class="btn" data-fermer>OK</button>${suivant ? `<button class="btn clair" data-suivant>Élève suivant : ${esc(String(suivant.nom).toUpperCase())} ›</button>` : ''}</div>${ligneAesh}</div>`;
+}
+function suggestions() {
+  if (!SUIVIS || !SUIVIS.eleves) return [];
+  const t = X.typeDe(EX.type), deja = new Set(EX.eleves.map(e => X.cleNom(e.nom, e.prenom)));
+  return SUIVIS.eleves.filter(e => (t.id === 'autre' || (e.ex || []).includes(t.id.replace('-blanc', ''))) && !deja.has(X.cleNom(e.nom, e.prenom)));
+}
+function dessinerExamen() {
+  const t = X.typeDe(EX.type), S = suggestions(), nAide = EX.eleves.filter(X.aideHumaine).length, nVal = EX.eleves.filter(aeshDe).length;
+  M.innerHTML = `<button class="lien" id="ret">‹ Tous les examens</button>
+    <div class="carte"><input id="titreEx" value="${esc(EX.titre)}" style="font-size:22px;font-weight:700;border:0;padding:0;background:none" aria-label="Nom de l'examen">
+      <p class="gris" style="margin:4px 0 0">${esc(t.nom)} · ${EX.eleves.length} élève${EX.eleves.length > 1 ? 's' : ''}${nAide ? ' · ' + nAide + ' avec aide humaine' : ''}${PLAN && PLAN.valideLe ? ' · AESH validées par l\'équipe le ' + esc(new Date(PLAN.valideLe).toLocaleDateString('fr-FR')) : ''}</p>
+      ${nAide && nVal === nAide ? '<div class="bandeau" style="margin:10px 0 0">✓ Chaque élève avec une aide humaine a son AESH.</div>' : ''}</div>
+    <div class="carte"><h2><span class="n">1</span>Les épreuves</h2>
+      <div class="ep-tete"><span>Date</span><span>Matière</span><span>Début</span><span>Fin</span><span>Salle</span><span></span></div>
+      <div id="eps">${lignesEpreuves()}</div>
+      <div class="actions"><button class="btn" id="addEp">+ Une épreuve</button><button class="btn clair" id="colEp">Coller un planning</button></div>
+      <div id="zoneEp" hidden style="margin-top:10px"><textarea id="txtEp" placeholder="Une épreuve par ligne, par exemple :&#10;24/06 Français 9h-12h salle B12&#10;24/06 Mathématiques 14h-16h salle B12"></textarea><button class="btn" id="okEp" style="margin-top:8px">Ajouter ces épreuves</button></div>
+      <datalist id="mats">${X.matieresDe(EX.type).map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>
+    <div class="carte"><h2><span class="n">2</span>Les élèves et leurs aménagements</h2>
+      ${S.length ? `<p style="margin:0" class="gris">Élèves suivis par l'équipe AESH qui passent sans doute cet examen. Touchez pour les ajouter :</p>
+        <div class="sugg">${S.map((e, i) => `<button data-sg="${i}">+ ${esc(String(e.nom).toUpperCase())} ${esc(e.prenom)} <span class="gris">${esc(e.classe)}</span></button>`).join('')}</div>
+        <button class="btn clair" id="tousSg">Les ajouter tous (${S.length})</button>` : ''}
+      <div class="actions"><button class="btn" id="addEl">+ Un élève</button><button class="btn clair" id="colEl">Coller une liste d'élèves</button></div>
+      <div id="zoneEl1" hidden style="margin-top:10px"><div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:6px"><input id="nNom" placeholder="NOM"><input id="nPre" placeholder="Prénom"><input id="nCl" placeholder="Classe"></div><button class="btn" id="okEl1" style="margin-top:8px">Ajouter</button></div>
+      <div id="zoneEl" hidden style="margin-top:10px"><textarea id="txtEl" placeholder="Un élève par ligne : NOM Prénom classe&#10;(copié depuis Pronote ou un tableur)&#10;DUPONT Léa 3e 2&#10;MARTIN Noah 3e 5"></textarea><button class="btn" id="okEl" style="margin-top:8px">Ajouter ces élèves</button></div>
+      <div style="margin-top:14px">${EX.eleves.map(carteEleve).join('') || '<p class="gris">Aucun élève pour l\'instant.</p>'}</div>
+      <details><summary>Rappel : ce que fait chaque aide humaine</summary><ul class="role">${X.AMEN.filter(a => a.f === 'aide').map(a => `<li><b>${esc(a.l)}</b> : ${esc(a.fait.join(' '))}</li>`).join('')}</ul>
+        <p class="gris" style="margin:6px 0 0">Interdit à toute aide humaine : ${esc(X.INTERDIT.join(' ').toLowerCase())}</p><p class="gris">Cochez ce qui est écrit dans la décision d'aménagement de l'élève. ${esc(X.SOURCES)}</p></details></div>
+    <div class="carte"><h2><span class="n">3</span>Un mot pour l'équipe AESH <span class="gris" style="font-weight:400;font-size:14px">(facultatif)</span></h2>
+      <textarea id="note" placeholder="Convocation à 8h30, entrée par…">${esc(EX.note || '')}</textarea></div>
+    <p style="text-align:center"><button class="lien" id="suppr" style="color:var(--err)">Supprimer cet examen</button></p>`;
+  brancher();
+}
+function brancher() {
+  const $ = id => document.getElementById(id);
+  $('ret').onclick = () => { (ETAT.textContent === 'Modifications…' ? enregistrerMaintenant() : Promise.resolve()).finally(liste); };
+  $('titreEx').oninput = e => { EX.titre = e.target.value; enregistrer(); };
+  $('note').oninput = e => { EX.note = e.target.value; enregistrer(); };
+  // épreuves
+  $('eps').addEventListener('input', ev => { const r = ev.target.closest('[data-p]'), k = ev.target.dataset.k; if (!r || !k) return; const p = EX.epreuves.find(x => x.id === r.dataset.p); if (p) { p[k] = ev.target.value; enregistrer(); } });
+  $('eps').addEventListener('change', ev => { if (ev.target.dataset.k === 'date') { trierEpreuves(); redessinerEpreuves(); } });
+  $('eps').addEventListener('click', ev => { const d = ev.target.dataset.del; if (!d) return; EX.epreuves = EX.epreuves.filter(x => x.id !== d); redessinerEpreuves(); enregistrer(); });
+  $('addEp').onclick = () => { const d = EX.epreuves[EX.epreuves.length - 1] || {}; EX.epreuves.push({ id: uid('p'), date: d.date || '', matiere: '', debut: '', fin: '', salle: d.salle || '' }); redessinerEpreuves(); const L = $('eps').querySelectorAll('.mat'); L[L.length - 1].focus(); enregistrer(); };
+  $('colEp').onclick = () => { $('zoneEp').hidden = !$('zoneEp').hidden; if (!$('zoneEp').hidden) $('txtEp').focus(); };
+  $('okEp').onclick = () => { const an = (EX.epreuves.find(p => p.date) || {}).date; const L = $('txtEp').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => ({ id: uid('p'), ...X.lireEpreuve(l, an ? +an.slice(0, 4) : 0) }));
+    if (!L.length) return; // les lignes vides du modèle (matière seule, sans date) sont remplacées
+    EX.epreuves = EX.epreuves.filter(p => p.date || p.debut || p.salle).concat(L); trierEpreuves(); dessinerExamen(); enregistrer(); };
+  // élèves
+  M.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { ajouter([suggestions()[+b.dataset.sg]]); });
+  if ($('tousSg')) $('tousSg').onclick = () => ajouter(suggestions());
+  $('addEl').onclick = () => { $('zoneEl1').hidden = !$('zoneEl1').hidden; if (!$('zoneEl1').hidden) $('nNom').focus(); };
+  $('okEl1').onclick = () => { const n = $('nNom').value.trim(); if (!n) { $('nNom').focus(); return; } ajouter([{ nom: n, prenom: $('nPre').value.trim(), classe: $('nCl').value.trim() }]); setTimeout(() => { $('zoneEl1').hidden = false; $('nNom').focus(); }, 0); };
+  ['nNom', 'nPre', 'nCl'].forEach(id => $(id).onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('okEl1').click(); } });
+  $('colEl').onclick = () => { $('zoneEl').hidden = !$('zoneEl').hidden; if (!$('zoneEl').hidden) $('txtEl').focus(); };
+  $('okEl').onclick = () => ajouter($('txtEl').value.split('\n').map(X.lireEleve).filter(e => e && e.nom));
+  M.querySelectorAll('.el').forEach(brancherCarte);
+  $('suppr').onclick = async () => { if (!(await boite('Supprimer « ' + EX.titre + ' » ? Les élèves et les aménagements saisis seront effacés.', [['Supprimer', true], ['Annuler', false, true]]))) return;
+    EX.supprime = true; EX.eleves = []; EX.epreuves = []; await enregistrerMaintenant(); liste(); };
+}
+function brancherCarte(c) {
+  const el = EX.eleves.find(x => x.id === c.dataset.el); if (!el) return;
+    const ouvrirEl = id => { const av = OUVERT; OUVERT = id; [av, id].forEach(k => { const e2 = EX.eleves.find(x => x.id === k); if (e2) remplacerCarte(e2); }); const n = id && M.querySelector(`.el[data-el="${CSS.escape(id)}"]`); if (n) n.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    const o = c.querySelector('[data-ouvrir]'); if (o) o.onclick = () => ouvrirEl(el.id);
+    const f = c.querySelector('[data-fermer]'); if (f) f.onclick = () => ouvrirEl(null);
+    const sv = c.querySelector('[data-suivant]'); if (sv) sv.onclick = () => ouvrirEl((EX.eleves[EX.eleves.indexOf(el) + 1] || {}).id || null);
+    if (!c.querySelector('[data-autre]')) { c.querySelector('[data-rm]').onclick = () => retirer(el); return; }
+    c.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { const s = new Set(el.am || []); s.has(b.dataset.am) ? s.delete(b.dataset.am) : s.add(b.dataset.am); el.am = X.AMEN.map(a => a.id).filter(id => s.has(id)); remplacerCarte(el); enregistrer(); });
+    c.querySelector('[data-autre]').oninput = ev => { el.autre = ev.target.value; enregistrer(); };
+    const cp = c.querySelector('[data-copie]'); if (cp) cp.onclick = () => { const i = EX.eleves.indexOf(el), av = EX.eleves[i - 1]; if (av) { el.am = [...(av.am || [])]; el.autre = av.autre || ''; remplacerCarte(el); enregistrer(); } };
+    c.querySelector('[data-rm]').onclick = () => retirer(el);
+}
+async function retirer(el) { if (await boite('Retirer ' + el.nom + ' ' + el.prenom + ' de cet examen ?', [['Retirer', true], ['Annuler', false, true]])) { EX.eleves = EX.eleves.filter(x => x !== el); dessinerExamen(); enregistrer(); } }
+function remplacerCarte(el) { const c = M.querySelector(`.el[data-el="${CSS.escape(el.id)}"]`); if (!c) return; const y = window.scrollY; c.outerHTML = carteEleve(el, EX.eleves.indexOf(el)); window.scrollTo(0, y); brancherCarte(M.querySelector(`.el[data-el="${CSS.escape(el.id)}"]`)); }
+function redessinerEpreuves() { document.getElementById('eps').innerHTML = lignesEpreuves(); }
+function trierEpreuves() { EX.epreuves.sort((a, b) => ((a.date || '9') + (a.debut || '99')).localeCompare((b.date || '9') + (b.debut || '99'))); }
+function ajouter(L) {
+  const deja = new Set(EX.eleves.map(e => X.cleNom(e.nom, e.prenom))); let n = 0;
+  L.forEach(e => { if (!e || !e.nom) return; const k = X.cleNom(e.nom, e.prenom); if (deja.has(k)) return; deja.add(k);
+    // un élève suivi par l'équipe garde son nom et sa classe tels qu'ils sont dans Cockpit
+    const s = SUIVIS && (SUIVIS.eleves || []).find(x => X.cleNom(x.nom, x.prenom) === k);
+    EX.eleves.push({ id: uid('el'), nom: s ? s.nom : e.nom, prenom: s ? s.prenom : e.prenom, classe: e.classe || (s ? s.classe : ''), am: [], autre: '' }); n++; });
+  EX.eleves.sort((a, b) => (a.classe || '').localeCompare(b.classe || '', 'fr', { numeric: true }) || a.nom.localeCompare(b.nom, 'fr'));
+  if (n) { const premier = EX.eleves.find(e => !(e.am || []).length && !e.autre); OUVERT = premier ? premier.id : OUVERT; }
+  dessinerExamen(); enregistrer();
+  if (n) ETAT.textContent = n + ' élève' + (n > 1 ? 's' : '') + ' ajouté' + (n > 1 ? 's' : '');
+}
+
+/* ---------- enregistrement automatique ---------- */
+let minuteur = null, enCours = null, encore = false;
+function enregistrer(tout) { ETAT.textContent = 'Modifications…'; clearTimeout(minuteur); minuteur = setTimeout(() => enregistrerMaintenant(), tout ? 0 : 1500); }
+async function enregistrerMaintenant() {
+  clearTimeout(minuteur); if (!EX) return;
+  if (enCours) { encore = true; return enCours; }
+  const ex = EX; ETAT.textContent = 'Enregistrement…';
+  enCours = (async () => {
+    try {
+      ex.maj = new Date().toISOString();
+      await X.ecrire(E, await X.IDS.examen(CODE, ex.id), CODE, ex);
+      // liste des examens : relue juste avant (un autre adjoint a pu en créer un), puis mise à jour
+      const idx = (await X.lire(E, await X.IDS.index(CODE), CODE).catch(() => null)) || INDEX || { examens: [] };
+      const d = X.datesDe(ex), ligne = { id: ex.id, titre: ex.titre, type: ex.type, n: ex.eleves.length, debut: d[0] || '', fin: d[d.length - 1] || '', maj: ex.maj, supprime: !!ex.supprime };
+      idx.examens = (idx.examens || []).filter(x => x.id !== ex.id).concat([ligne]);
+      await X.ecrire(E, await X.IDS.index(CODE), CODE, idx); INDEX = idx;
+      ETAT.textContent = 'Enregistré ✓ ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) { ETAT.textContent = 'Pas enregistré'; await boite('L\'enregistrement n\'a pas marché : ' + (e.message || e) + '.\nVérifie la connexion internet ; la page réessaiera à la prochaine modification.'); }
+  })();
+  try { await enCours; } finally { enCours = null; if (encore) { encore = false; enregistrerMaintenant(); } }
+}
+window.addEventListener('beforeunload', ev => { if (minuteur && ETAT.textContent === 'Modifications…') { enregistrerMaintenant(); ev.preventDefault(); ev.returnValue = ''; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && ETAT.textContent === 'Modifications…') enregistrerMaintenant(); });
+
+if (!E || !window.COCKPIT_FIREBASE || !X || !window.crypto || !crypto.subtle) M.innerHTML = '<div class="carte"><p class="err">Ce lien est incomplet ou la page n\'a pas pu se charger.</p><p class="gris">Demandez le lien à la coordinatrice AESH.</p></div>';
+else { const c = lireLS(K_CODE); if (c) ouvrir(c); else demanderCode(''); }
+</script></body></html>
