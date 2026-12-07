@@ -77,7 +77,7 @@ function accueil() {
   const m = moi();
   if (!m) return choisirNom();
   document.getElementById('h').textContent = 'Bonjour ' + esc(m.n.split(' ')[0]);
-  M.innerHTML = `<a class="gros" href="equipe.html#e=${encodeURIComponent(ESP)}&p=${encodeURIComponent(m.p)}"><span class="ic">⇄</span><span><b>Remplacements</b><span class="gris">Créneaux à prendre et demandes des profs (DS…)</span></span></a>
+  M.innerHTML = `<a class="gros" href="equipe.html#e=${encodeURIComponent(ESP)}&p=${encodeURIComponent(m.p)}"><span class="ic">⇄</span><span><b>Remplacements et renforts</b><span class="gris">Créneaux à prendre, renforts demandés et demandes des profs (DS…)</span></span></a>
     <a class="gros" href="fiches.html#e=${encodeURIComponent(ESP)}"><span class="ic">☰</span><span><b>Fiches élèves</b><span class="gris">Classe, accompagnement et aides de chaque élève</span></span></a>
     <p class="gris" style="text-align:center">Ce n'est pas toi, ${esc(m.n)}&nbsp;? <button class="lien" id="chg">Changer de nom</button><br><button class="lien" id="out">Oublier le code sur ce téléphone</button></p>`;
   document.getElementById('chg').onclick = () => { garder(K_MOI, ''); choisirNom(); };
