@@ -22,8 +22,13 @@ input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid
 @media (prefers-color-scheme:dark){.choix button.on{background:#3A1A17;color:#F7B9B1}}
 button{margin-top:18px;width:100%;font:inherit;font-size:17px;padding:14px;border:0;border-radius:12px;background:var(--rouge);color:#fff;font-weight:700}
 button:disabled{opacity:.6}.gris{color:var(--gris);font-size:14px}.err{color:var(--err);font-weight:600}.ok{color:var(--ok);font-weight:700;font-size:19px}
-.rouge{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:min(78vw,300px);height:min(78vw,300px);border-radius:50%;margin:26px auto 18px;font-size:24px;line-height:1.2;box-shadow:0 10px 30px rgba(192,57,43,.35),inset 0 -8px 0 rgba(0,0,0,.15)}
-.rouge span{font-size:56px;line-height:1}.cache{display:none}
+.rouge{display:block;width:min(80vw,300px);height:min(80vw,300px);border-radius:50%;margin:26px auto 10px;padding:min(4.5vw,18px);background:repeating-linear-gradient(45deg,#1F2937 0 14px,#F5C518 14px 28px);box-shadow:0 12px 30px rgba(120,20,10,.35)}
+/* 08/12 (Hanan) : un vrai bouton d'urgence : dôme rouge dans un cadre jaune et noir, qui s'enfonce quand on appuie */
+.dome{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;color:#fff;background:radial-gradient(circle at 35% 28%,#FF6B5B,#D7261E 55%,#9E1510);box-shadow:inset 0 -12px 0 rgba(0,0,0,.25),0 7px 0 #6E0E0A;transition:transform .08s,box-shadow .08s}
+.dome .sir{font-size:min(14vw,58px);line-height:1}.dome b{font-size:min(9vw,36px);letter-spacing:.06em;margin-top:4px}.dome small{font-size:13px;opacity:.9;text-transform:uppercase;letter-spacing:.14em;font-weight:600}
+.rouge:active .dome{transform:translateY(6px);box-shadow:inset 0 -6px 0 rgba(0,0,0,.25),0 1px 0 #6E0E0A}
+@keyframes halo{0%{box-shadow:0 12px 30px rgba(120,20,10,.35),0 0 0 0 rgba(215,38,30,.45)}70%{box-shadow:0 12px 30px rgba(120,20,10,.35),0 0 0 22px rgba(215,38,30,0)}100%{box-shadow:0 12px 30px rgba(120,20,10,.35),0 0 0 0 rgba(215,38,30,0)}}.rouge{animation:halo 2.2s infinite}
+@media (prefers-reduced-motion:reduce){.rouge{animation:none}}.cache{display:none}
 </style></head><body><header>Aide urgente — équipe AESH</header><main id="m"><div class="carte gris">Chargement…</div></main>
 <script src="js/sync-config.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -43,7 +48,8 @@ const DUREES = ["Aujourd'hui seulement", 'Quelques jours', '1 à 3 semaines', 'P
 let choix = { besoin: BESOINS[0], quand: 'auj', duree: DUREES[1] };
 function accueil() {
   M.innerHTML = `<p class="gris" style="text-align:center;margin:6px 0 0">Un élève doit être aidé rapidement (bras cassé, difficulté passagère…) ?</p>
-    <button class="rouge" onclick="formulaire('')"><span>🚨</span>Demander une aide urgente</button>
+    <button class="rouge" onclick="formulaire('')" aria-label="Demander une aide urgente"><span class="dome"><span class="sir">🚨</span><b>URGENCE</b><small>appuyer ici</small></span></button>
+    <p style="text-align:center;font-weight:700;font-size:18px;margin:6px 0 0">Demander une aide AESH urgente</p>
     <p class="gris" style="text-align:center">La coordinatrice AESH est prévenue tout de suite et vous répond par mail.</p>`;
 }
 const puces = (nom, L, val) => `<div class="choix" data-n="${nom}">${L.map(x => { const [v, t] = Array.isArray(x) ? x : [x, x]; return `<button type="button" data-v="${esc(v)}" class="${v === val ? 'on' : ''}">${esc(t)}</button>`; }).join('')}</div>`;

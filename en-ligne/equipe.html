@@ -23,7 +23,9 @@ button.second{background:transparent;color:var(--bleu);border:1px solid var(--bl
 /* 08/12 : présentation plus visuelle (couleur par type, jour en pastille de couleur) */
 .carte{border-left:5px solid var(--bord,var(--ligne))}.carte.renfort{--bord:#1E9A8A}.carte.rempl{--bord:#D98F17}.carte.ds{--bord:#2F6FB3}
 h2 .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:1px}
-.tete{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.j{display:inline-block;padding:2px 10px;border-radius:8px;color:#fff;font-weight:700;font-size:14px;background:var(--c)}.hr{font-weight:650;font-size:16px}
+.tete{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cal{display:inline-flex;flex-direction:column;align-items:center;width:46px;border:1px solid var(--ligne);border-radius:8px;overflow:hidden;background:var(--carte)}.cal .cj{width:100%;text-align:center;background:var(--c);color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:1px 0}.cal .cd{font-size:19px;font-weight:700;line-height:1.15}.cal .cm{font-size:9.5px;color:var(--gris);text-transform:uppercase;padding-bottom:2px}
+.jt{display:flex;flex-direction:column}.jt small{color:var(--gris);font-size:13px}.j{display:inline-block;padding:2px 10px;border-radius:8px;color:#fff;font-weight:700;font-size:14px;background:var(--c)}.hr{font-weight:650;font-size:16px}
 .tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:650;color:#fff;background:var(--bord)}
 .ligne2{margin-top:6px;font-size:15px}.qui{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;font-size:13px;color:var(--gris)}.qui span{background:var(--fond);border-radius:999px;padding:2px 9px;color:var(--texte);font-weight:600}
 .carte button{width:100%}.carte.renfort button:not(.second){background:#1E9A8A}.carte.rempl button:not(.second){background:#C07A0E}
@@ -41,7 +43,9 @@ const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'S
 const jour = iso => JOURS[new Date(iso + 'T12:00').getDay()] + ' ' + iso.slice(8, 10) + '/' + iso.slice(5, 7);
 const hh = t => String(t || '').replace(':', 'h');
 const COUL_J = ['#8E9AAF', '#2F6FB3', '#7B4FC0', '#1E9A8A', '#D9822B', '#C2477D', '#8E9AAF'];
-const tete = (date, debut, fin, extra = '') => `<div class="tete"><span class="j" style="--c:${COUL_J[new Date(date + 'T12:00').getDay()]}">${jour(date)}</span>${debut ? `<span class="hr">${hh(debut)} – ${hh(fin)}</span>` : ''}${extra}</div>`;
+const MOIS = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'];
+// 08/12 : la date en petite feuille de calendrier (elle ne ressemble plus à un bouton)
+const tete = (date, debut, fin, extra = '') => { const d = new Date(date + 'T12:00'); return `<div class="tete"><span class="cal" style="--c:${COUL_J[d.getDay()]}"><span class="cj">${JOURS[d.getDay()].slice(0, 3)}</span><span class="cd">${d.getDate()}</span><span class="cm">${MOIS[d.getMonth()]}</span></span><span class="jt">${debut ? `<span class="hr">${hh(debut)} – ${hh(fin)}</span>` : ''}<small>${jour(date)}</small></span>${extra}</div>`; };
 const MEM = 'equipe-aesh-envoyes-' + CLE;
 let moi = null, prises = {}, envoyes = {}; try { envoyes = JSON.parse(localStorage.getItem(MEM)) || {}; } catch (e) {}
 const garder = () => { try { localStorage.setItem(MEM, JSON.stringify(envoyes)); } catch (e) {} };
@@ -94,14 +98,14 @@ function afficher() {
     const autres = P.filter(o => o.p && o.p.aeshId !== moi.aeshId).map(o => esc(o.p.nom || 'une collègue'));
     return `<div class="carte renfort ${moiP ? 'moi' : !libres.length ? 'pris' : ''}">${tete(c.date, c.debut, c.fin, `<span class="tag">${esc(c.renfort)}</span>`)}
       <div class="ligne2">${c.classe ? '<b>' + esc(c.classe) + '</b>' : 'Avec <b>' + esc(c.aide || '') + '</b>'}${c.matiereSeule ? ' · ' + esc(c.matiereSeule) : ''}${c.salle ? ' · salle ' + esc(c.salle) : ''}${c.eleve ? ` · élève n° <b>${esc(c.eleve)}</b>` : ''}</div>
-      ${c.classe && c.presents && c.presents.length ? `<div class="qui">Déjà là : ${c.presents.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${autres.length ? `<div class="qui">En renfort : ${autres.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
+      ${c.classe && c.presents && c.presents.length ? `<div class="qui">Prévue${c.presents.length > 1 ? 's' : ''} selon l'EDT : ${c.presents.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${autres.length ? `<div class="qui">En renfort : ${autres.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
       ${c.fiche ? `<a class="fiche" href="${esc(c.fiche)}" target="_blank" rel="noopener">Voir la fiche de l'élève ›</a>` : ''}
       ${c.note ? `<div class="note">💬 ${esc(c.note)}</div>` : ''}
       <div class="gris" style="margin-top:4px">${libres.length && !moiP ? libres.length + ' place' + (libres.length > 1 ? 's' : '') + ' libre' + (libres.length > 1 ? 's' : '') : ''}${c.aide && c.classe ? (libres.length && !moiP ? ' · ' : '') + 'demandé par ' + esc(c.aide) : ''}</div>
       ${moiP ? `<div class="etat">✓ Tu viens en renfort</div>${debute ? '' : verrou(c.date, c.debut) ? VERROU : `<button class="second" onclick="agir('annule','${moiP.x.id}')">Je ne peux plus</button>`}`
         : !libres.length ? `<div class="gris" style="margin-top:6px">Complet, merci !</div>`
         : debute ? '<div class="gris" style="margin-top:6px">Le cours a commencé</div>'
-        : `${occ ? '<div class="alerte">Tu as normalement un accompagnement à cette heure : viens seulement si ton élève est absent ou si tu es libre.</div>' : ''}<button onclick="agir('prise','${libres[0].x.id}')">Je viens en renfort</button>`}</div>`;
+        : `${(c.presentsIds || []).includes(moi.aeshId) ? '<div class="alerte">Selon l\'EDT tu es déjà dans cette classe à cette heure. À toi de voir (élève absent…).</div>' : occ ? '<div class="alerte">Selon l\'EDT tu as un élève à cette heure. À toi de voir : viens si tu es libre (élève absent…).</div>' : ''}<button onclick="agir('prise','${libres[0].x.id}')">Je viens en renfort</button>`}</div>`;
   };
   const carteD = d => {
     const k = 'd' + d.id, pos = envoyes[k] ? envoyes[k] === 'candidat' : d.positionne, occ = occupee(d.date, d.debut, d.fin);

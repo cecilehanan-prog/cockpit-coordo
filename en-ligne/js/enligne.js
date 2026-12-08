@@ -160,7 +160,7 @@ async function republierUneFois(db, cfg, ctx) {
     const dem = D.filter(d => d.date >= auj() && (d.statut === 'proposee' && (!d.visibleA || d.visibleA.includes(a.id)) || d.statut === 'acceptee' && d.aeshId === a.id))
       .map(d => ({ id: d.id, date: d.date, debut: d.debut, fin: d.fin, classe: d.classe || '', salle: d.salle || '', type: d.type || '', prof: d.profNom || '', duree: estUrg(d) ? ((/^Durée prévue : ([^.]{1,40})\./.exec(d.commentaire || '') || [])[1] || '') : '', statut: d.statut, positionne: !!(cand[d.id] && cand[d.id][a.id]), validee: d.statut === 'acceptee' && d.aeshId === a.id, desiste: d.statut === 'acceptee' && d.aeshId === a.id && !!cand[d.id] && cand[d.id][a.id] === false, note: d.statut === 'acceptee' && d.aeshId === a.id && d.liberee && d.date >= auj() && !(cand[d.id] && cand[d.id][a.id] === false) ? (d.note || '') : '' }));
     const occupations = (S().creneaux || []).filter(c => c.aeshId === a.id || c.remplacantId === a.id).map(c => ({ jour: c.jour, debut: c.debut, fin: c.fin, groupe: c.groupe || null }));
-    const doc = { aeshId: a.id, nom: a.nom, absente: !!(a.statut && a.statut !== 'Actif'), creneaux: occ.filter(o => !(o.renfort && (o.aideId === a.id || (o.presentsIds || []).includes(a.id)))), // une AESH ne voit pas les renforts qu'elle demande, ni les créneaux où elle est déjà dans la classe
+    const doc = { aeshId: a.id, nom: a.nom, absente: !!(a.statut && a.statut !== 'Actif'), creneaux: occ.filter(o => !(o.renfort && o.aideId === a.id)), /* 08/12 (Hanan) : même une AESH prévue dans la classe voit le renfort : elle seule sait si son élève est absent */ // une AESH ne voit pas les renforts qu'elle demande
       demandes: dem, occupations, quinzaines: (pub && pub.quinzaines) || {} };
     const h = JSON.stringify(doc); if (dernierHash[cle] === h) continue; aMettre[cle] = h;
     aEnvoyer.push({ path: racine(db, cfg).collection('membres').doc(cle).path, data: Object.assign(doc, { maj: new Date().toISOString() }) }); n++;
@@ -321,6 +321,7 @@ const lienAccueil = cfg => `${PAGES}acces.html#e=${cfg.e}`;
 const lienProfsQR = cfg => `${PAGES}demande.html#e=${cfg.e}&k=${cfg.kProf}`;
 // 07/12 : page « aide urgente » réservée à la direction (lien envoyé seulement à la direction et aux adjoints ; il permet seulement d'envoyer une demande)
 const lienUrgence = cfg => `${PAGES}urgence.html#e=${cfg.e}&k=${cfg.kProf}`;
+window.enligneOuvrirUrgence = () => { const cfg = cfgEnLigne(); if (!cfg) { toast("Active d'abord l'appli en ligne"); return; } window.open(lienUrgence(cfg), '_blank', 'noopener'); }; // 08/12 : gros bouton rouge de la rubrique Urgences direction
 window.enligneLienUrgence = () => { const cfg = cfgEnLigne(); if (!cfg) return; const l = lienUrgence(cfg);
   fenetre(`<h2>🚨 Lien « aide urgente » pour la direction</h2><p class="small muted">À envoyer <b>seulement</b> à la direction et aux adjoints du collège et du lycée. Ils y trouvent un gros bouton rouge : élève avec un bras cassé, difficulté passagère… La demande arrive tout de suite dans ton cockpit (pastille rouge et alerte, rubrique « DS demande d'accompagnement », marquée URGENT). Le lien permet seulement d'envoyer une demande : il ne montre rien d'autre.</p><p style="word-break:break-all"><a href="${esc(l)}" target="_blank" rel="noopener">${esc(l)}</a></p><button class="btn primary" onclick="enligneCopier('${esc(l)}',this)">Copier le lien</button> <button class="btn" onclick="enligneMailUrgence()">Préparer un mail</button>`);
   window.enligneMailUrgence = () => mail('', 'AESH : demander une aide urgente pour un élève', "Bonjour,\n\nQuand un élève doit être aidé rapidement par une AESH (bras ou main blessé, difficulté passagère…), vous pouvez nous le demander en un clic avec ce lien, réservé à la direction :\n" + l + "\n\nAstuce : ouvrez-le sur votre téléphone puis « Ajouter à l'écran d'accueil ». Merci de ne pas écrire le nom de l'élève dans la demande : je vous recontacte aussitôt.\n\nBien cordialement," + SIGNATURE); };
@@ -398,7 +399,7 @@ function carte() {
     : `<p class="small muted" style="margin:0 0 8px">Remplace l'ancienne appli. Il faut que la Synchro soit connectée sur cet appareil. À faire une seule fois : ensuite c'est actif sur tous tes appareils.</p><button class="btn sm primary" onclick="enligneActiver()">Activer l'appli en ligne</button>`}</div>`;
 }
 function injecter() {
-  if (!/^#\/(absences|evals|renforts)/.test(location.hash)) return;
+  if (!/^#\/(absences\/reglages|evals)/.test(location.hash)) return; // 08/12 : la carte « Appli en ligne » a sa page (Absences > Appli en ligne)
   const p = $('#page'); if (!p || p.querySelector('#enligne-carte') || !S()) return;
   p.insertAdjacentHTML('afterbegin', carte());
 }
