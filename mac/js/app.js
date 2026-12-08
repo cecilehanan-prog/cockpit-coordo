@@ -3471,6 +3471,18 @@ window.qsqMailProf = () => {
   bar.insertBefore(b, imp || null);
 })();
 
+/* 08/12 : flèche ← (barre du haut, téléphone) : l'appli garde elle-même la liste des pages visitées.
+   Sur iPhone (appli de l'écran d'accueil), après une mise à jour automatique ou un « Synthèse » (rechargement de la page),
+   le retour du navigateur ramenait toujours à la page ouverte au moment du rechargement (ex. Renfort). */
+(function retourMaison() {
+  const K = 'cockpit-pile-pages', lire = () => { try { return JSON.parse(sessionStorage.getItem(K) || '[]'); } catch (e) { return []; } }, ecrire = L => { try { sessionStorage.setItem(K, JSON.stringify(L.slice(-50))); } catch (e) { } };
+  let enRetour = false;
+  const noter = () => { const h = location.hash || '#/synthese'; if (enRetour) { enRetour = false; return; } const L = lire(); if (L[L.length - 1] !== h) { L.push(h); ecrire(L); } };
+  noter(); window.addEventListener('hashchange', noter);
+  window.retourPage = () => { const L = lire(), ici = location.hash || '#/synthese'; while (L.length && L[L.length - 1] === ici) L.pop(); const prec = L[L.length - 1] || '#/synthese'; ecrire(L); if (prec === ici) { render(); return; } enRetour = true; location.hash = prec; };
+  const b = document.getElementById('btn-back'); if (b) { b.removeAttribute('onclick'); b.onclick = ev => { ev.preventDefault(); window.retourPage(); }; }
+})();
+
 /* ====================== INIT ====================== */
 load(); if (QUESTIONS_REMISES || VUS_REMIS) { save(); } if (QUESTIONS_REMISES) { setTimeout(() => toast(`${QUESTIONS_REMISES} question${QUESTIONS_REMISES > 1 ? 's' : ''} à poser remise${QUESTIONS_REMISES > 1 ? 's' : ''} automatiquement`), 900); } QUESTIONS_REMISES = 0; if (NUMEROS_DONNES) { log('eleve', `Numéros de fiche donnés automatiquement : ${NUMEROS_DONNES} élève${NUMEROS_DONNES > 1 ? 's' : ''}`); save(); } if (DOUBLONS_FUSIONNES.length) { log('eleve', 'Doublons fusionnés : ' + DOUBLONS_FUSIONNES.join(', ')); save(); setTimeout(() => toast('Doublons fusionnés : ' + DOUBLONS_FUSIONNES.join(', ')), 800); } { const nd = appliquerDossiers() + appliquerEss() + appliquerStatuts(); if (nd) { log('eleve', 'Fiches élèves mises à jour d\'après les documents (PPS, MOPPS, notifications, GEVASCO…)'); save(); } } chargerDossiers(); if (synchroDispositifs()) { log('affectation', 'Élèves ULIS / SEGPA rattachés automatiquement aux AESH de leur dispositif'); save(); } render(); verifierRetours(); essVerifierRappel(); setInterval(essVerifierRappel, 60000); ccVerifierRappel(); setInterval(ccVerifierRappel, 60000);
 setInterval(verifierRetours, 3600 * 1000); evalsActualiser(true); prisesActualiser(true); setInterval(() => { evalsActualiser(true); prisesActualiser(true); }, 120000); setTimeout(() => { if (serveurOK()) publierAuto(); }, 4000); setInterval(() => { if (serveurOK() && S.pubJour !== aujourdhui()) publierAuto(); }, 600000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { verifierRetours(); chargerDossiers(); } });
