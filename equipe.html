@@ -85,10 +85,11 @@ function afficher() {
     const autres = P.filter(o => o.p && o.p.aeshId !== moi.aeshId).map(o => esc(o.p.nom || 'une collègue'));
     return `<div class="carte renfort ${moiP ? 'moi' : !libres.length ? 'pris' : ''}"><div class="t">${jour(c.date)} · ${hh(c.debut)}–${hh(c.fin)}</div>
       <div><span class="badge">Renfort · ${esc(c.renfort)}</span></div>
-      <div style="margin-top:4px">Avec <b>${esc(c.aide || '')}</b> (elle est en classe)${c.eleve ? ` · élève n° <b>${esc(c.eleve)}</b>` : ''}${c.matiereSeule ? ' · ' + esc(c.matiereSeule) : ''}</div>
+      <div style="margin-top:4px">${c.classe ? 'Classe <b>' + esc(c.classe) + '</b>' : 'Avec <b>' + esc(c.aide || '') + '</b> (elle est en classe)'}${c.matiereSeule ? ' · ' + esc(c.matiereSeule) : ''}${c.salle ? ' · salle ' + esc(c.salle) : ''}${c.eleve ? ` · élève n° <b>${esc(c.eleve)}</b>` : ''}</div>
+      ${c.classe ? `<div class="gris">${c.presents && c.presents.length ? 'Déjà dans la classe : <b>' + c.presents.map(esc).join(', ') + '</b>. Tu peux venir avec elle' + (c.presents.length > 1 ? 's' : '') + '.' : 'Aucune AESH dans la classe à ce moment.'}${c.aide ? ' Demandé par ' + esc(c.aide) + '.' : ''}</div>` : ''}
       ${c.fiche ? `<a class="fiche" href="${esc(c.fiche)}" target="_blank" rel="noopener">Voir la fiche de l'élève ›</a>` : ''}
       ${c.note ? `<div class="note">${esc(c.note)}</div>` : ''}
-      <div class="gris">${c.site ? esc(c.site) + ' · ' : ''}${g.places.length > 1 ? g.places.length + ' collègues demandées' : '1 collègue demandée'}${autres.length ? ' · déjà : ' + autres.join(', ') : ''}${c.semaine ? ' · semaine ' + esc(c.semaine) : ''}</div>
+      <div class="gris">${c.site ? esc(c.site) + ' · ' : ''}${g.places.length > 1 ? g.places.length + ' collègues demandées' : '1 collègue demandée'}${autres.length ? ' · déjà en renfort : ' + autres.join(', ') : ''}${c.semaine ? ' · semaine ' + esc(c.semaine) : ''}</div>
       ${moiP ? `<div class="etat">✓ Tu viens en renfort</div>${debute ? '' : verrou(c.date, c.debut) ? VERROU : `<button class="second" onclick="agir('annule','${moiP.x.id}')">Je ne peux plus</button>`}`
         : !libres.length ? `<div class="gris" style="margin-top:6px">Complet, merci !</div>`
         : debute ? '<div class="gris" style="margin-top:6px">Le cours a commencé</div>'
@@ -104,7 +105,7 @@ function afficher() {
         : pos ? `<div class="etat">✓ Tu es positionnée</div><div class="gris">La coordinatrice choisit et te prévient par mail.</div><button class="second" onclick="candidat('retrait','${d.id}')">Retirer ma proposition</button>`
         : `${occ ? '<div class="alerte">Attention : tu as déjà un accompagnement à cette heure.</div>' : ''}<button onclick="candidat('candidat','${d.id}')">Je suis disponible</button>`}</div>`;
   };
-  M.innerHTML = `${G.length ? `<h2>Renforts demandés</h2><p class="gris" style="margin:-4px 0 10px">Une collègue est en classe mais a besoin d'aide (évaluation, beaucoup d'élèves…). Si tu es libre, par exemple ton élève est absent, viens l'aider.</p>${G.map(carteR).join('')}` : ''}<h2>Créneaux à prendre</h2>${C.length ? C.map(carteC).join('') : '<div class="carte vide">Aucun créneau à prendre pour le moment.</div>'}
+  M.innerHTML = `${G.length ? `<h2>Renforts demandés</h2><p class="gris" style="margin:-4px 0 10px">Une classe a besoin d'une AESH en plus (évaluation, beaucoup d'élèves…). Si tu es libre, par exemple ton élève est absent, viens aider : avec la collègue déjà là, ou à un autre moment.</p>${G.map(carteR).join('')}` : ''}<h2>Créneaux à prendre</h2>${C.length ? C.map(carteC).join('') : '<div class="carte vide">Aucun créneau à prendre pour le moment.</div>'}
     <h2>Demandes d'accompagnement (DS, évaluations)</h2>${D.length ? D.map(carteD).join('') : '<div class="carte vide">Aucune demande pour toi en ce moment.</div>'}
     <p class="gris" style="text-align:center;margin-top:18px">Mis à jour ${moi.maj ? 'le ' + new Date(moi.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}. Cette page est personnelle : ne partage pas ton lien.</p>`;
 }

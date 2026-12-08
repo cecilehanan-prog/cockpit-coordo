@@ -1514,7 +1514,7 @@ function integrerPrises(prises, complet) {
     if (p.annulee) { if (i >= 0) { alerteAbs('annul-' + p.occId + '-' + Date.now(), 'annulation', S.prisesOcc[i]); S.prisesOcc.splice(i, 1); retrait++; } return; }
     // verrou du passé : une prise de l'équipe enregistrée après le début du cours n'est pas retenue ; une décision de la coordination l'est toujours
     if (!p.priseLe || (!p.parCoordination && p.priseLe >= `${p.date}T${p.debut}`)) { rejet++; return; }
-    const cr = S.creneaux.find(c => c.id === p.creneauId), rec = { occId: p.occId, creneauId: p.creneauId, absentId: cr ? cr.aeshId : null, date: p.date, debut: p.debut, fin: p.fin, remplacantId: p.aeshId, priseLe: p.priseLe, parCoordination: !!p.parCoordination };
+    const cr = S.creneaux.find(c => c.id === p.creneauId), rfP = estRenfort(p) ? renfortDePrise(p) : null, rec = { occId: p.occId, creneauId: p.creneauId, absentId: rfP ? (rfP.aeshId || null) : cr ? cr.aeshId : null, date: p.date, debut: p.debut, fin: p.fin, remplacantId: p.aeshId, priseLe: p.priseLe, parCoordination: !!p.parCoordination };
     if (i >= 0) { if (S.prisesOcc[i].remplacantId !== rec.remplacantId) ajout++; S.prisesOcc[i] = rec; } else { S.prisesOcc.push(rec); ajout++; }
   });
   return { ajout, retrait, rejet };
@@ -1779,41 +1779,71 @@ function carteAbsencesAesh(a) {
     ${hist.length ? `<table class="t compact" style="margin-top:8px"><thead><tr><th>Motif</th><th>Période</th><th>État</th></tr></thead><tbody>${hist.map(ab => `<tr><td>${esc(ab.motif || '')}</td><td>${ab.debut ? frDate(ab.debut) : '—'} → ${ab.fin ? frDate(ab.fin) : '—'}</td><td>${ab.ouvert ? '<span class="pill warn">en cours</span>' : '<span class="pill neutral">terminée</span>'}</td></tr>`).join('')}</tbody></table>` : '<div class="small muted" style="margin-top:6px">Aucune absence enregistrée.</div>'}</div>`;
 }
 
-/* ====================== RENFORT (07/12, demande de Hanan) ======================
-   Même fonctionnement que les absences, mais l'AESH reste PRÉSENTE : elle n'est jamais notée absente.
-   Pour une évaluation ou une classe chargée, la coordinatrice choisit l'AESH et ses créneaux ; ils apparaissent dans le lien
-   personnel des collègues (« Renforts demandés ») et celles qui sont disponibles (ex. élève absent) se positionnent.
-   Plusieurs places possibles par créneau (évaluation). Les prises sont rangées avec celles des remplacements (S.prisesOcc),
-   avec un identifiant « RF… » : aucune règle Firebase à changer. Elles ne comptent pas dans les compteurs d'absences
-   et de remplacements : la rubrique Renfort a son propre compteur. */
+/* ====================== RENFORT (07/12, demande de Hanan ; PAR CLASSE depuis le 08/12) ======================
+   Une AESH (ou la coordination) a besoin d'une collègue en plus dans une CLASSE, ponctuellement : évaluation, classe chargée…
+   Elle reste PRÉSENTE : elle n'est jamais notée absente. On choisit la classe et le jour ou la semaine, puis on coche les
+   créneaux de l'emploi du temps de la classe (Pronote, champ « cours » des fiches élèves). La collègue peut venir pendant
+   les créneaux où une AESH est déjà dans la classe, ou à un autre moment : chaque créneau indique qui est déjà là.
+   Les créneaux vont dans le lien personnel des collègues (« Renforts demandés »), plusieurs places possibles par créneau.
+   Les prises sont rangées avec celles des remplacements (S.prisesOcc), identifiant « RF… » : aucune règle Firebase à changer.
+   Elles ne comptent pas dans les compteurs d'absences et de remplacements : la rubrique a son propre compteur.
+   Renforts créés le 07/12 (créneaux de l'AESH : {creneauId, date}) : toujours lus et affichés. */
 const MOTIFS_RENFORT = ['Évaluation', 'Renfort élèves (classe chargée)', 'Autre'];
-const renfortsActifs = () => (S.renforts || []).filter(rf => !rf.clos && (rf.fin || rf.debut || '') >= aujourdhui() && !sortieAesh(aesh(rf.aeshId)));
+const renfortsActifs = () => (S.renforts || []).filter(rf => !rf.clos && (rf.fin || rf.debut || '') >= aujourdhui() && !(rf.aeshId && sortieAesh(aesh(rf.aeshId))));
 const idOccRenfort = (rf, k, crId, date) => `RF${rf.id}~${k}~${crId}@${date}`;
 const renfortDeOcc = occId => { const m = /^RF(.+?)~(\d+)~(.+)@(\d{4}-\d\d-\d\d)$/.exec(String(occId || '')); return m ? { rfId: m[1], k: +m[2], crId: m[3], date: m[4] } : null; };
 const prisesRenfort = rf => (S.prisesOcc || []).filter(p => { const x = renfortDeOcc(p.occId); return x && x.rfId === rf.id; });
 const prisesRenfortCreneau = (rf, crId, date) => prisesRenfort(rf).filter(p => { const x = renfortDeOcc(p.occId); return x.crId === crId && x.date === date; });
 const periodeRenfort = rf => !rf.fin || rf.fin === rf.debut ? 'le ' + jourDe(rf.debut) + ' ' + frDate(rf.debut) : 'du ' + frDate(rf.debut) + ' au ' + frDate(rf.fin);
 const ancreRenfort = (rfId, crId, date) => `rfl-${rfId}-${crId}-${date}`;
-// créneaux de l'AESH (avec un élève) entre deux dates : vacances, jours fériés et semaines Q1 / Q2 respectés
-function creneauxRenfortPossibles(aid, debut, fin) {
-  return S.creneaux.filter(c => c.aeshId === aid && eleve(c.eleveId)).flatMap(c => datesImpactees(c, { debut, fin }).map(date => ({ c, date })))
-    .sort((x, y) => x.date.localeCompare(y.date) || x.c.debut.localeCompare(y.c.debut));
+const codeHeure = (d, f) => 'h' + String(d).replace(':', '') + String(f).replace(':', '');
+const semestreDe = iso => iso < '2027-02-01' ? 'S1' : 'S2'; // même règle que la carte « Emploi du temps de la classe »
+const elevesDeClasse = c => S.eleves.filter(e => isActive(e) && normClasse(e.classe) === normClasse(c));
+// classes qui ont un emploi du temps Pronote dans le cockpit
+function classesAvecEdt() { const m = new Map(); S.eleves.filter(e => isActive(e) && Array.isArray(e.cours) && e.cours.length).forEach(e => { const k = normClasse(e.classe); if (!m.has(k)) m.set(k, e.classe); }); return [...m.values()].sort(triFr); }
+// cours de la classe un jour donné (réunion des EDT des élèves de la classe ; groupes / options réunis sur un même horaire)
+function coursClasseLe(classe, date) {
+  const j = (new Date(date + 'T12:00:00').getDay() + 6) % 7 + 1, q = quinzaineDe(date), sem = semestreDe(date), m = new Map();
+  if (!q || j > 5 || (S.calendrier.feries || []).some(f => f.date === date)) return [];
+  elevesDeClasse(classe).forEach(e => (e.cours || []).forEach(c => { if (+c.j !== j || (c.q && c.q !== q) || (c.per && c.per !== sem)) return;
+    const k = c.d + '-' + c.f, x = m.get(k) || { debut: c.d, fin: c.f, matieres: new Set(), salles: new Set(), profs: new Set() };
+    if (c.m) x.matieres.add(nomMatiere(c.m)); if (c.s) x.salles.add(c.s); if (c.p) x.profs.add(c.p); m.set(k, x); }));
+  return [...m.values()].map(x => ({ date, debut: x.debut, fin: x.fin, matiere: [...x.matieres].join(' / '), salle: [...x.salles].join(' / '), prof: [...x.profs].join(' / ') })).sort((a, b) => a.debut.localeCompare(b.debut));
 }
+// AESH déjà dans la classe à ce moment (créneaux du cockpit avec un élève de la classe), avec un remplacement éventuel
+function aeshDansClasse(classe, date, debut, fin) {
+  const j = (new Date(date + 'T12:00:00').getDay() + 6) % 7 + 1, q = quinzaineDe(date), ids = new Set(elevesDeClasse(classe).map(e => e.id)), L = [];
+  S.creneaux.filter(c => ids.has(c.eleveId) && +c.jour === j && (!c.groupe || !q || c.groupe === q) && t2m(c.debut) < t2m(fin) && t2m(c.fin) > t2m(debut)).forEach(c => {
+    const pr = (S.prisesOcc || []).find(p => !estRenfort(p) && p.creneauId === c.id && p.date === date), a = aesh(pr ? pr.remplacantId : c.aeshId);
+    if (a && !L.some(x => x.id === a.id) && !(absente(a) && !pr)) L.push(a); });
+  return L;
+}
+// créneaux d'un renfort, nouveaux (par classe) ou anciens (créneaux de l'AESH, 07/12) : même forme pour tout le reste
+function creneauxDuRenfort(rf) {
+  return (rf.creneaux || []).map(x => {
+    if (x.creneauId) { const c = S.creneaux.find(y => y.id === x.creneauId), e = c && eleve(c.eleveId); if (!e) return null; return { crId: c.id, date: x.date, debut: c.debut, fin: c.fin, classe: e.classe, matiere: sansNomEleve(c.matiere), salle: '', prof: '', site: e.site }; }
+    return { crId: codeHeure(x.debut, x.fin), date: x.date, debut: x.debut, fin: x.fin, classe: rf.classe, matiere: x.matiere || '', salle: x.salle || '', prof: x.prof || '', site: (elevesDeClasse(rf.classe)[0] || {}).site || '' };
+  }).filter(Boolean).sort((p, q) => (p.date + p.debut).localeCompare(q.date + q.debut));
+}
+const classeDuRenfort = rf => rf.classe || ((creneauxDuRenfort(rf)[0] || {}).classe) || '';
+const renfortDePrise = p => { const o = renfortDeOcc(p && p.occId); return o ? (S.renforts || []).find(r => r.id === o.rfId) : null; };
+const libRenfortPrise = p => { const rf = renfortDePrise(p), cl = rf ? classeDuRenfort(rf) : ''; return cl ? ` en <b>${esc(cl)}</b>` : ''; };
 // créneaux publiés dans l'appli de l'équipe (une ligne par place ; les places attribuées par la coordination n'y sont plus)
 function occurrencesRenfort() {
   const now = maintenantLocal(), out = [];
-  renfortsActifs().forEach(rf => { if (!aesh(rf.aeshId)) return;
-    (rf.creneaux || []).forEach(x => { const c = S.creneaux.find(y => y.id === x.creneauId), e = c && eleve(c.eleveId); if (!e || `${x.date}T${c.debut}` <= now) return;
-      for (let k = 1; k <= (rf.places || 1); k++) { const id = idOccRenfort(rf, k, c.id, x.date); if ((S.prisesOcc || []).some(p => p.occId === id && p.parCoordination)) continue;
-        out.push({ id, date: x.date, debut: c.debut, fin: c.fin, semaine: quinzaineDe(x.date), creneauId: c.id, renfortId: rf.id, absentId: rf.aeshId, renfort: rf.motif || 'Renfort', place: k, places: rf.places || 1, note: rf.note || '', classe: e.classe, dispositif: libDisp(e) || (dispositifDe(e) || ''), site: e.site, matiere: sansNomEleve(c.matiere) }); } }); });
+  renfortsActifs().forEach(rf => creneauxDuRenfort(rf).forEach(x => { if (`${x.date}T${x.debut}` <= now) return;
+    const la = aeshDansClasse(x.classe, x.date, x.debut, x.fin);
+    for (let k = 1; k <= (rf.places || 1); k++) { const id = idOccRenfort(rf, k, x.crId, x.date); if ((S.prisesOcc || []).some(p => p.occId === id && p.parCoordination)) continue;
+      out.push({ id, date: x.date, debut: x.debut, fin: x.fin, semaine: quinzaineDe(x.date), creneauId: 'rf-' + rf.id + '-' + x.crId, renfortId: rf.id, absentId: rf.aeshId || '', renfort: rf.motif || 'Renfort', place: k, places: rf.places || 1, note: rf.note || '',
+        classe: x.classe, site: x.site || '', salle: x.salle || '', matiere: x.matiere || '', presentsIds: la.map(a => a.id), presents: la.map(a => a.nom) }); } }));
   return out;
 }
 function alertesRenforts() {
   const L = [], vues = new Set(S.prisesVues || []);
   (S.prisesOcc || []).filter(p => estRenfort(p) && !p.parCoordination && !vues.has(p.occId)).sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut)).forEach(p => { const o = renfortDeOcc(p.occId);
-    L.push({ cle: 'p:' + p.occId, ico: '✋', k: 'ok', lien: '#/renforts', cible: o ? ancreRenfort(o.rfId, o.crId, o.date) : '', html: `<b>${esc(prenomA(p.remplacantId))}</b> vient en renfort ${quandPrise(p)}${eleveDuCreneau(p.creneauId)}, avec ${esc(prenomA(p.absentId))}.` }); });
+    L.push({ cle: 'p:' + p.occId, ico: '✋', k: 'ok', lien: '#/renforts', cible: o ? ancreRenfort(o.rfId, o.crId, o.date) : '', html: `<b>${esc(prenomA(p.remplacantId))}</b> vient en renfort${libRenfortPrise(p)} ${quandPrise(p)}${p.absentId ? ', demandé par ' + esc(prenomA(p.absentId)) : ''}.` }); });
   (S.alertesAbs || []).filter(x => !x.vu && x.type === 'annulation' && estRenfort(x)).forEach(x => { const o = renfortDeOcc(x.occId);
-    L.push({ cle: 'a:' + x.id, ico: '✗', k: 'bad', lien: '#/renforts', cible: o ? ancreRenfort(o.rfId, o.crId, o.date) : '', html: `<b>${esc(prenomA(x.remplacantId))}</b> ne peut plus venir en renfort ${quandPrise(x)}${eleveDuCreneau(x.creneauId)} : la place est de nouveau libre.` }); });
+    L.push({ cle: 'a:' + x.id, ico: '✗', k: 'bad', lien: '#/renforts', cible: o ? ancreRenfort(o.rfId, o.crId, o.date) : '', html: `<b>${esc(prenomA(x.remplacantId))}</b> ne peut plus venir en renfort${libRenfortPrise(x)} ${quandPrise(x)} : la place est de nouveau libre.` }); });
   return L;
 }
 function majCompteurRenforts() { const el = document.getElementById('nav-renforts'); if (!el) return; const n = alertesRenforts().length; el.textContent = n || ''; el.style.display = n ? '' : 'none'; majTitreEtBadge(); }
@@ -1823,46 +1853,55 @@ function assurerMenuRenfort() {
   if (document.querySelector('#nav a[href="#/renforts"]')) return; const abs = document.querySelector('#nav a[href="#/absences"]'); if (!abs) return;
   abs.insertAdjacentHTML('afterend', `<a href="#/renforts"><span class="ico">${PICTO_RENFORT}</span><span class="lib">Renfort <span class="pill bad" id="nav-renforts" style="display:none"></span></span></a>`);
 }
+const finDeSemaine = iso => { const d = lundiDe(iso); d.setDate(d.getDate() + 4); return isoLocal(d); };
 window.demanderRenfort = (aid = '', rfId = '') => {
-  const ex = rfId ? (S.renforts || []).find(x => x.id === rfId) : null, L = sortAesh(equipe().filter(a => !a.longueDuree && (!absente(a) || (ex && a.id === ex.aeshId))));
-  const v = ex || { aeshId: aid, motif: MOTIFS_RENFORT[0], places: 1, debut: aujourdhui(), fin: '', note: '' };
-  modal(`<h2>${ex ? 'Modifier le renfort' : 'Demander un renfort'}</h2><p class="small muted" style="margin-top:0">L'AESH reste <b>présente</b> dans la classe : elle n'est pas notée absente. Ses créneaux sont proposés aux collègues, qui se positionnent depuis leur lien personnel.</p><div class="form-grid">
-    <label class="f wide">AESH qui a besoin de renfort<select name="aid" required ${ex ? 'disabled' : ''}><option value="">— choisir —</option>${L.map(a => `<option value="${a.id}" ${a.id === v.aeshId ? 'selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></label>
+  const ex = rfId ? (S.renforts || []).find(x => x.id === rfId) : null, C = classesAvecEdt();
+  if (!C.length) { infoModal('Aucun emploi du temps de classe', "Le renfort se fait à partir de l'emploi du temps des classes (Pronote), et aucune fiche élève n'en a encore. Importe d'abord le fichier des emplois du temps des classes (« Importer une mise à jour »)."); return; }
+  const L = sortAesh(equipe().filter(a => !a.longueDuree && (!absente(a) || (ex && a.id === ex.aeshId))));
+  const v = ex ? { ...ex, classe: classeDuRenfort(ex) } : { aeshId: aid, classe: '', motif: MOTIFS_RENFORT[0], places: 1, debut: aujourdhui(), fin: finDeSemaine(aujourdhui()), note: '' };
+  const clA = aid ? [...new Set(affOfAesh(aesh(aid) || {}).filter(x => x.heures > 0).map(x => (eleve(x.eleveId) || {}).classe).filter(Boolean))] : [];
+  modal(`<h2>${ex ? 'Modifier le renfort' : 'Demander un renfort'}</h2><p class="small muted" style="margin-top:0">Une collègue vient aider dans une <b>classe</b>. Personne n'est noté absent. Tu choisis ensuite les créneaux de l'emploi du temps de la classe : on voit ceux où une AESH est déjà là, la collègue peut venir avec elle ou à un autre moment.</p><div class="form-grid">
+    <label class="f wide">Classe à renforcer<select name="classe" required><option value="">— choisir —</option>${C.map(c => `<option ${normClasse(c) === normClasse(v.classe || clA[0] || '') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    <label class="f wide">Demandé par (facultatif)<select name="aid"><option value="">— la coordination —</option>${L.map(a => `<option value="${a.id}" ${a.id === v.aeshId ? 'selected' : ''}>${esc(a.nom)}</option>`).join('')}</select></label>
     <label class="f">Motif<select name="motif">${MOTIFS_RENFORT.concat(MOTIFS_RENFORT.includes(v.motif) ? [] : [v.motif]).map(m => `<option ${m === v.motif ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
     <label class="f">Collègues par créneau<select name="places">${[1, 2, 3].map(n => `<option ${n === (v.places || 1) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    <label class="f">Le (ou à partir du)<input type="date" name="debut" value="${esc(v.debut)}" required></label>
-    <label class="f">Jusqu'au (si plusieurs jours)<input type="date" name="fin" value="${esc(v.fin && v.fin !== v.debut ? v.fin : '')}"></label>
+    <label class="f">Du<input type="date" name="debut" value="${esc(v.debut)}" required></label>
+    <label class="f">Au (le même jour pour une seule journée)<input type="date" name="fin" value="${esc(v.fin || v.debut)}"></label>
     <label class="f wide">Message pour les collègues (facultatif, sans nom d'élève)<input name="note" maxlength="200" value="${esc(v.note || '')}" placeholder="ex. évaluation de maths, 4 élèves à aider"></label></div>
-    <p class="small muted">Étape suivante : tu choisis les créneaux concernés.</p>`, d => {
-    const aeshId = ex ? ex.aeshId : d.aid; if (!aeshId) { toast("Choisis l'AESH qui a besoin de renfort."); return false; }
+    <p class="small muted">Étape suivante : tu coches les créneaux de la classe.</p>`, d => {
+    if (!d.classe) { toast('Choisis la classe à renforcer.'); return false; }
     const debut = d.debut || aujourdhui(), fin = d.fin || debut; if (fin < debut) { toast('La date de fin est avant la date de début.'); return false; }
+    if ((new Date(fin) - new Date(debut)) / 864e5 > 31) { toast('Un renfort dure au plus un mois : raccourcis la période.'); return false; }
     const note = String(d.note || '').trim(), mot = note.split(/[^A-Za-zÀ-ÿ'’-]+/).find(w => w && contientNomEleve(w));
-    if (mot) { toast(`« ${mot} » ressemble à un nom d'élève : retire-le du message (les collègues voient le numéro de fiche).`); return false; }
-    setTimeout(() => renfortChoisirCreneaux({ aeshId, motif: d.motif, places: +d.places || 1, debut, fin, note }, ex), 0);
+    if (mot) { toast(`« ${mot} » ressemble à un nom d'élève : retire-le du message.`); return false; }
+    setTimeout(() => renfortChoisirCreneaux({ classe: d.classe, aeshId: d.aid || '', motif: d.motif, places: +d.places || 1, debut, fin, note }, ex), 0);
   });
   $('#m-ok').textContent = 'Suivant';
 };
 function renfortChoisirCreneaux(rf, ex) {
-  const a = aesh(rf.aeshId), L = creneauxRenfortPossibles(rf.aeshId, rf.debut, rf.fin), now = maintenantLocal();
-  const deja = ex ? new Set((ex.creneaux || []).map(x => x.creneauId + '@' + x.date)) : null;
-  if (!L.length) { infoModal('Aucun créneau trouvé', `${a ? a.nom : "L'AESH"} n'a aucun créneau avec un élève ${periodeRenfort(rf)} (vacances, jour sans cours ou emploi du temps pas saisi).`); return; }
-  modal(`<h2>Renfort pour ${esc(a.nom)} : quels créneaux ?</h2><p class="small muted" style="margin-top:0">${esc(rf.motif)} · ${periodeRenfort(rf)} · ${rf.places} collègue${rf.places > 1 ? 's' : ''} par créneau. Décoche les créneaux où elle n'a pas besoin d'aide.</p>
-    <div style="max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${L.map(({ c, date }, i) => { const e = eleve(c.eleveId), passe = `${date}T${c.debut}` <= now;
-      return `<label style="display:flex;gap:8px;align-items:flex-start;padding:3px 0"><input type="checkbox" name="c_${i}" ${passe ? 'disabled' : ''} ${!passe && (!deja || deja.has(c.id + '@' + date)) ? 'checked' : ''} style="width:auto;margin-top:3px"><span><b>${dateCourte(date)} ${c.debut}–${c.fin}</b> · ${classeHtml(e)}${sansNomEleve(c.matiere) ? ' · ' + esc(sansNomEleve(c.matiere)) : ''} <span class="small muted">(${esc(e.nom)} ${esc(e.prenom)})</span>${passe ? ' <span class="small muted">— déjà commencé</span>' : ''}</span></label>`; }).join('')}</div>
-    <p class="small muted">Les collègues voient le jour, l'heure, la matière et le numéro de fiche de l'élève, jamais son nom.</p>`, d => {
-    const sel = L.filter((x, i) => d['c_' + i]).map(({ c, date }) => ({ creneauId: c.id, date }));
+  const now = maintenantLocal(), L = [];
+  for (let d = new Date(rf.debut + 'T12:00:00'); isoLocal(d) <= rf.fin; d.setDate(d.getDate() + 1)) coursClasseLe(rf.classe, isoLocal(d)).forEach(c => L.push(c));
+  if (!L.length) { infoModal('Aucun cours trouvé', `Pas de cours pour la ${rf.classe} ${periodeRenfort(rf)} (week-end, vacances, jour férié, ou emploi du temps de la classe pas encore importé).`); return; }
+  const deja = ex ? new Set(creneauxDuRenfort(ex).map(x => x.date + '|' + x.debut)) : null, dem = rf.aeshId ? aesh(rf.aeshId) : null;
+  const jours = [...new Set(L.map(c => c.date))];
+  modal(`<h2>Renfort en ${esc(rf.classe)} : quels créneaux ?</h2><p class="small muted" style="margin-top:0">${esc(rf.motif)} · ${periodeRenfort(rf)} · ${rf.places} collègue${rf.places > 1 ? 's' : ''} par créneau${dem ? ' · demandé par ' + esc(dem.nom) : ''}. Coche les créneaux où une collègue en plus serait utile. <span class="pill ok">avec …</span> = une AESH est déjà dans la classe.</p>
+    <div style="max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${jours.map(j => `<div style="font-weight:700;margin:8px 0 2px">${jourDe(j)} ${frDate(j)} <button type="button" class="btn sm ghost" style="padding:0 6px" onclick="document.querySelectorAll('#mform input[data-j=&quot;${j}&quot;]:not(:disabled)').forEach(x => x.checked = !x.checked)">tout / rien</button></div>` + L.map((c, i) => ({ c, i })).filter(o => o.c.date === j).map(({ c, i }) => {
+      const passe = `${c.date}T${c.debut}` <= now, la = aeshDansClasse(rf.classe, c.date, c.debut, c.fin), coche = !passe && (deja ? deja.has(c.date + '|' + c.debut) : false);
+      return `<label style="display:flex;gap:8px;align-items:flex-start;padding:3px 0 3px 6px"><input type="checkbox" name="c_${i}" data-j="${j}" ${passe ? 'disabled' : ''} ${coche ? 'checked' : ''} style="width:auto;margin-top:3px"><span><b>${hh(c.debut)}–${hh(c.fin)}</b> · ${esc(c.matiere || 'cours')}${c.salle ? ' <span class="small muted">· salle ' + esc(c.salle) + '</span>' : ''} ${la.length ? la.map(a => `<span class="pill ok">avec ${esc(a.nom.split(' ')[0])}</span>`).join(' ') : '<span class="small muted">· pas d\'AESH</span>'}${passe ? ' <span class="small muted">— déjà commencé</span>' : ''}</span></label>`; }).join('')).join('')}</div>
+    <p class="small muted">Les collègues voient la classe, la matière, la salle et qui est déjà là ; jamais de nom d'élève.</p>`, d => {
+    const sel = L.filter((x, i) => d['c_' + i]).map(c => ({ date: c.date, debut: c.debut, fin: c.fin, matiere: c.matiere, salle: c.salle, prof: c.prof }));
     if (!sel.length) { toast('Coche au moins un créneau.'); return false; }
-    if (ex) { // créneaux décochés : les collègues déjà positionnées sur ces créneaux sont retirées
-      const garde = new Set(sel.map(x => x.creneauId + '@' + x.date)), aRetirer = prisesRenfort(ex).filter(p => { const o = renfortDeOcc(p.occId); return !garde.has(o.crId + '@' + o.date) || o.k > rf.places; });
+    if (ex) { // créneaux décochés (ou places en moins) : les collègues déjà positionnées dessus sont retirées
+      const garde = new Set(sel.map(x => codeHeure(x.debut, x.fin) + '@' + x.date)), aRetirer = prisesRenfort(ex).filter(p => { const o = renfortDeOcc(p.occId); return !garde.has(o.crId + '@' + o.date) || o.k > rf.places; });
       aRetirer.forEach(p => { if (!p.parCoordination) marquerRetire(p, serveurOK()); }); S.prisesOcc = (S.prisesOcc || []).filter(p => !aRetirer.includes(p));
-      Object.assign(ex, { motif: rf.motif, places: rf.places, debut: rf.debut, fin: rf.fin, note: rf.note, creneaux: sel });
-      commit('aesh', `${a.nom} : renfort modifié (${rf.motif}) ${periodeRenfort(rf)}, ${sel.length} créneau${sel.length > 1 ? 'x' : ''}${aRetirer.length ? ` ; ${aRetirer.length} collègue${aRetirer.length > 1 ? 's' : ''} retirée${aRetirer.length > 1 ? 's' : ''} (créneau décoché)` : ''}`);
+      Object.assign(ex, { classe: rf.classe, aeshId: rf.aeshId, motif: rf.motif, places: rf.places, debut: rf.debut, fin: rf.fin, note: rf.note, creneaux: sel });
+      commit('aesh', `Renfort modifié en ${rf.classe} (${rf.motif}) ${periodeRenfort(rf)}, ${sel.length} créneau${sel.length > 1 ? 'x' : ''}${aRetirer.length ? ` ; ${aRetirer.length} collègue${aRetirer.length > 1 ? 's' : ''} retirée${aRetirer.length > 1 ? 's' : ''} (créneau décoché)` : ''}`);
       if (serveurOK()) (async () => { for (const p of aRetirer) if (!p.parCoordination) await libererEnLigne(p); publierAuto(); })();
       return;
     }
-    const rec = { id: uid('rf'), aeshId: rf.aeshId, motif: rf.motif, places: rf.places, debut: rf.debut, fin: rf.fin, note: rf.note, creneaux: sel, creeLe: maintenantLocal(), clos: false };
+    const rec = { id: uid('rf'), classe: rf.classe, aeshId: rf.aeshId, motif: rf.motif, places: rf.places, debut: rf.debut, fin: rf.fin, note: rf.note, creneaux: sel, creeLe: maintenantLocal(), clos: false };
     (S.renforts = S.renforts || []).push(rec);
-    commit('aesh', `${a.nom} : renfort demandé (${rf.motif}) ${periodeRenfort(rf)}, ${sel.length} créneau${sel.length > 1 ? 'x' : ''}`);
+    commit('aesh', `Renfort demandé en ${rf.classe} (${rf.motif}) ${periodeRenfort(rf)}, ${sel.length} créneau${sel.length > 1 ? 'x' : ''}${dem ? ', pour ' + dem.nom : ''}`);
     if (location.hash !== '#/renforts') location.hash = '#/renforts';
     setTimeout(() => { publierAuto(); prevenirRenfort(rec.id, true); }, 150);
   });
@@ -1870,13 +1909,11 @@ function renfortChoisirCreneaux(rf, ex) {
 }
 // mail prêt à envoyer (brouillon) : rien ne part sans un clic sur Envoyer dans la messagerie
 function messageRenfort(rf) {
-  const a = aesh(rf.aeshId), now = maintenantLocal();
-  const lignes = (rf.creneaux || []).map(x => ({ x, c: S.creneaux.find(y => y.id === x.creneauId) })).filter(o => o.c && eleve(o.c.eleveId) && `${o.x.date}T${o.c.debut}` > now)
-    .sort((p, q) => (p.x.date + p.c.debut).localeCompare(q.x.date + q.c.debut)).map(({ x, c }) => { const e = eleve(c.eleveId), reste = (rf.places || 1) - prisesRenfortCreneau(rf, c.id, x.date).length;
-      return `- ${jourDe(x.date)} ${x.date.slice(8, 10)}/${x.date.slice(5, 7)} ${hh(c.debut)}–${hh(c.fin)} — ${e.site === 'Collège' ? '' : e.site + ' · '}classe ${e.classe}${sansNomEleve(c.matiere) ? ' — ' + sansNomEleve(c.matiere) : ''}${(rf.places || 1) > 1 ? ` (${Math.max(0, reste)} place${reste > 1 ? 's' : ''} sur ${rf.places})` : ''}`; });
-  const prenom = a ? a.nom : '';
-  const sujet = `Renfort AESH demandé : ${rf.motif.toLowerCase()} avec ${prenom}`;
-  const corps = `Bonjour à toutes et à tous,\n\n${prenom} a besoin d'un renfort ${periodeRenfort(rf)} (${rf.motif.toLowerCase()}). Elle sera bien en classe : il s'agit de venir l'aider ponctuellement.${rf.note ? '\n\n' + rf.note : ''}\n\nCréneaux (aucun nom d'élève dans ce message) :\n${lignes.join('\n') || '- (aucun créneau à venir)'}\n\nSi tu as un moment libre (par exemple un élève absent), positionne-toi dans ton lien personnel de l'équipe, rubrique « Renforts demandés ».\n\nMerci pour elle !\n\nCécile BODIN\nCoordination AESH`;
+  const a = rf.aeshId ? aesh(rf.aeshId) : null, now = maintenantLocal(), cl = classeDuRenfort(rf);
+  const lignes = creneauxDuRenfort(rf).filter(x => `${x.date}T${x.debut}` > now).map(x => { const reste = (rf.places || 1) - prisesRenfortCreneau(rf, x.crId, x.date).length, la = aeshDansClasse(x.classe, x.date, x.debut, x.fin);
+    return `- ${jourDe(x.date)} ${x.date.slice(8, 10)}/${x.date.slice(5, 7)} ${hh(x.debut)}–${hh(x.fin)}${x.matiere ? ' — ' + x.matiere : ''}${x.salle ? ' — salle ' + x.salle : ''}${la.length ? ' (avec ' + la.map(y => y.nom.split(' ')[0]).join(', ') + ')' : ''}${(rf.places || 1) > 1 ? ` — ${Math.max(0, reste)} place${reste > 1 ? 's' : ''} sur ${rf.places}` : ''}`; });
+  const sujet = `Renfort AESH demandé en ${cl} : ${rf.motif.toLowerCase()}`;
+  const corps = `Bonjour à toutes et à tous,\n\nUn renfort est demandé en ${cl} ${periodeRenfort(rf)} (${rf.motif.toLowerCase()})${a ? ', pour ' + a.nom + ', qui sera bien en classe' : ''}.${rf.note ? '\n\n' + rf.note : ''}\n\nCréneaux (entre parenthèses : l'AESH déjà dans la classe ; tu peux venir avec elle ou à un autre moment) :\n${lignes.join('\n') || '- (aucun créneau à venir)'}\n\nSi tu as un moment libre (par exemple un élève absent), positionne-toi dans ton lien personnel de l'équipe, rubrique « Renforts demandés ».\n\nMerci !\n\nCécile BODIN\nCoordination AESH`;
   const bcc = equipe().filter(x => x.id !== rf.aeshId && !absente(x) && x.email && ((a && a.dispositif) || !x.dispositif)).map(x => x.email).join(',');
   return { sujet, corps, bcc };
 }
@@ -1889,32 +1926,32 @@ window.prevenirRenfort = (id, apresCreation) => {
 };
 // la coordinatrice choisit elle-même une collègue pour une place (elle n'est plus proposée en ligne)
 window.renfortAttribuer = (rfId, crId, date) => {
-  const rf = (S.renforts || []).find(x => x.id === rfId), c = S.creneaux.find(y => y.id === crId); if (!rf || !c) return;
+  const rf = (S.renforts || []).find(x => x.id === rfId), x = rf && creneauxDuRenfort(rf).find(y => y.crId === crId && y.date === date); if (!x) return;
   const pris = prisesRenfortCreneau(rf, crId, date), dejaIds = new Set(pris.map(p => p.remplacantId)), libres = []; for (let k = 1; k <= (rf.places || 1); k++) { const id = idOccRenfort(rf, k, crId, date); if (!pris.some(p => p.occId === id)) libres.push(id); }
   if (!libres.length) { toast('Toutes les places de ce créneau sont prises.'); return; }
-  const cands = candidatsRemplacement(c).filter(x => !dejaIds.has(x.id)), a = aesh(rf.aeshId);
-  modal(`<h2>Choisir une collègue en renfort</h2><p class="small muted" style="margin-top:0">${jourDe(date)} ${frDate(date)} · ${hh(c.debut)}–${hh(c.fin)} · avec ${esc(a ? a.nom : '?')}. La place sort de l'appli de l'équipe.</p><div class="form-grid">
-    <label class="f wide">Collègue<select name="aid" required><option value="">— choisir —</option>${cands.map(x => `<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></label>
+  const la = aeshDansClasse(x.classe, date, x.debut, x.fin), laIds = new Set(la.map(a => a.id)), e0 = elevesDeClasse(x.classe)[0], j = (new Date(date + 'T12:00:00').getDay() + 6) % 7 + 1;
+  const cands = (e0 ? candidatsRemplacement({ id: '', aeshId: rf.aeshId || '', eleveId: e0.id, jour: j, debut: x.debut, fin: x.fin, groupe: quinzaineDe(date) || undefined }) : sortAesh(equipe().filter(a => !absente(a))).map(a => ({ id: a.id, label: a.nom }))).filter(c => !dejaIds.has(c.id) && !laIds.has(c.id) && c.id !== rf.aeshId);
+  modal(`<h2>Choisir une collègue en renfort</h2><p class="small muted" style="margin-top:0">${jourDe(date)} ${frDate(date)} · ${hh(x.debut)}–${hh(x.fin)} · ${esc(x.classe)}${x.matiere ? ' · ' + esc(x.matiere) : ''}${la.length ? ' · déjà là : ' + esc(la.map(a => a.nom).join(', ')) : ''}. La place sort de l'appli de l'équipe.</p><div class="form-grid">
+    <label class="f wide">Collègue<select name="aid" required><option value="">— choisir —</option>${cands.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select></label>
     <label class="f wide" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" name="mail" checked style="width:auto"> Ouvrir un mail pour la prévenir</label></div>`, d => {
     if (!d.aid) { toast('Choisis la collègue.'); return false; }
-    const n = aesh(d.aid), rec = { occId: libres[0], creneauId: crId, absentId: rf.aeshId, date, debut: c.debut, fin: c.fin, remplacantId: d.aid, priseLe: maintenantLocal(), parCoordination: true };
-    S.prisesOcc = (S.prisesOcc || []).concat(rec); commit('aesh', `Renfort attribué par la coordination : ${libPrise(rec)}, ${n ? n.nom : '?'} vient aider ${a ? a.nom : '?'}`);
+    const n = aesh(d.aid), rec = { occId: libres[0], creneauId: 'rf-' + rf.id + '-' + crId, absentId: rf.aeshId || null, date, debut: x.debut, fin: x.fin, remplacantId: d.aid, priseLe: maintenantLocal(), parCoordination: true };
+    S.prisesOcc = (S.prisesOcc || []).concat(rec); commit('aesh', `Renfort attribué par la coordination : ${libPrise(rec)}, ${n ? n.nom : '?'} en ${x.classe}`);
     if (serveurOK()) publierAuto();
-    if (d.mail && n && n.email) { const mat = sansNomEleve(c.matiere), num = numEleveCr(c);
-      location.href = `mailto:${[n.email, a && a.email].filter(Boolean).join(',')}?subject=${encodeURIComponent('Renfort le ' + frDate(date) + ' à ' + hh(c.debut))}&body=${encodeURIComponent(`Bonjour,\n\n${n.nom.split(' ')[0]}, peux-tu venir en renfort avec ${a ? a.nom.split(' ')[0] : 'ta collègue'} le ${libPrise(rec)}${mat ? ' (' + mat + ')' : ''}${num ? ', ' + num : ''} ? Motif : ${rf.motif.toLowerCase()}.\n\nMerci à vous deux !\n\nCécile`)}`; }
+    if (d.mail && n && n.email) location.href = `mailto:${n.email}?subject=${encodeURIComponent('Renfort en ' + x.classe + ' le ' + frDate(date) + ' à ' + hh(x.debut))}&body=${encodeURIComponent(`Bonjour ${n.nom.split(' ')[0]},\n\nPeux-tu venir en renfort en ${x.classe} le ${libPrise(rec)}${x.matiere ? ' (' + x.matiere + (x.salle ? ', salle ' + x.salle : '') + ')' : ''} ? Motif : ${rf.motif.toLowerCase()}.${la.length ? '\nDéjà dans la classe : ' + la.map(a => a.nom.split(' ')[0]).join(', ') + '.' : ''}\n\nMerci !\n\nCécile`)}`;
   });
 };
 window.terminerRenfort = async id => {
-  const rf = (S.renforts || []).find(x => x.id === id); if (!rf) return; const a = aesh(rf.aeshId), now = maintenantLocal();
+  const rf = (S.renforts || []).find(x => x.id === id); if (!rf) return; const cl = classeDuRenfort(rf), now = maintenantLocal();
   const futures = prisesRenfort(rf).filter(p => `${p.date}T${p.debut}` > now);
-  if (!(await demander(`Arrêter ce renfort pour ${a ? a.nom : '?'} ?\n\nLes créneaux à venir disparaissent de l'appli de l'équipe.${futures.length ? `\n${futures.length} collègue${futures.length > 1 ? 's' : ''} déjà positionnée${futures.length > 1 ? 's' : ''} sur un créneau à venir : tu pourras ${futures.length > 1 ? 'les' : 'la'} prévenir par mail.` : ''}`, { ok: 'Arrêter le renfort', annuler: 'Garder' }))) return;
+  if (!(await demander(`Arrêter ce renfort en ${cl} ?\n\nLes créneaux à venir disparaissent de l'appli de l'équipe.${futures.length ? `\n${futures.length} collègue${futures.length > 1 ? 's' : ''} déjà positionnée${futures.length > 1 ? 's' : ''} sur un créneau à venir : tu pourras ${futures.length > 1 ? 'les' : 'la'} prévenir par mail.` : ''}`, { ok: 'Arrêter le renfort', annuler: 'Garder' }))) return;
   futures.forEach(p => { if (!p.parCoordination) marquerRetire(p, serveurOK()); }); S.prisesOcc = (S.prisesOcc || []).filter(p => !futures.includes(p));
   rf.clos = true; rf.closLe = maintenantLocal();
-  commit('aesh', `${a ? a.nom : '?'} : renfort arrêté (${rf.motif}, ${periodeRenfort(rf)})`);
+  commit('aesh', `Renfort arrêté en ${cl} (${rf.motif}, ${periodeRenfort(rf)})`);
   if (serveurOK()) (async () => { for (const p of futures) if (!p.parCoordination) await libererEnLigne(p); publierAuto(); })();
   const mails = [...new Set(futures.map(p => (aesh(p.remplacantId) || {}).email).filter(Boolean))];
   if (mails.length && await demander('Ouvrir un mail pour prévenir les collègues qui devaient venir ?', { ok: 'Oui, ouvrir le mail', annuler: 'Non' }))
-    location.href = `mailto:?bcc=${encodeURIComponent(mails.join(','))}&subject=${encodeURIComponent('Renfort annulé')}&body=${encodeURIComponent(`Bonjour,\n\nLe renfort prévu avec ${a ? a.nom.split(' ')[0] : 'votre collègue'} (${periodeRenfort(rf)}) n'est plus nécessaire. Merci d'avoir proposé ton aide !\n\nCécile`)}`;
+    location.href = `mailto:?bcc=${encodeURIComponent(mails.join(','))}&subject=${encodeURIComponent('Renfort annulé en ' + cl)}&body=${encodeURIComponent(`Bonjour,\n\nLe renfort prévu en ${cl} (${periodeRenfort(rf)}) n'est plus nécessaire. Merci d'avoir proposé ton aide !\n\nCécile`)}`;
 };
 window.supprimerRenfort = async id => {
   const rf = (S.renforts || []).find(x => x.id === id); if (!rf) return;
@@ -1923,7 +1960,7 @@ window.supprimerRenfort = async id => {
 };
 function statsRenforts() {
   const T = {}, g = id => (T[id] ||= { donnes: 0, hDonnees: 0, recus: 0 }), now = maintenantLocal();
-  (S.prisesOcc || []).filter(estRenfort).forEach(p => { if (`${p.date}T${p.fin}` > now) return; const w = poidsCreneau(p.debut, p.fin); g(p.remplacantId).donnes++; g(p.remplacantId).hDonnees += w; g(p.absentId).recus++; });
+  (S.prisesOcc || []).filter(estRenfort).forEach(p => { if (`${p.date}T${p.fin}` > now) return; const w = poidsCreneau(p.debut, p.fin); g(p.remplacantId).donnes++; g(p.remplacantId).hDonnees += w; if (p.absentId) g(p.absentId).recus++; });
   return T;
 }
 function pageRenforts() {
@@ -1931,27 +1968,27 @@ function pageRenforts() {
   setTitle('Renfort', `<button class="btn primary" onclick="demanderRenfort()">+ Demander un renfort</button>`);
   const now = maintenantLocal(), act = renfortsActifs().slice().sort((x, y) => (x.debut || '').localeCompare(y.debut || ''));
   let aPourvoir = 0, prises = 0;
-  const cartes = act.map(rf => { const a = aesh(rf.aeshId); if (!a) return '';
-    const rows = (rf.creneaux || []).map(x => ({ x, c: S.creneaux.find(y => y.id === x.creneauId) })).filter(o => o.c && eleve(o.c.eleveId)).sort((p, q) => (p.x.date + p.c.debut).localeCompare(q.x.date + q.c.debut)).map(({ x, c }) => {
-      const e = eleve(c.eleveId), passe = `${x.date}T${c.fin}` <= now, commence = `${x.date}T${c.debut}` <= now, pr = prisesRenfortCreneau(rf, c.id, x.date), reste = Math.max(0, (rf.places || 1) - pr.length);
+  const cartes = act.map(rf => { const a = rf.aeshId ? aesh(rf.aeshId) : null, cl = classeDuRenfort(rf);
+    const rows = creneauxDuRenfort(rf).map(x => {
+      const passe = `${x.date}T${x.fin}` <= now, commence = `${x.date}T${x.debut}` <= now, pr = prisesRenfortCreneau(rf, x.crId, x.date), reste = Math.max(0, (rf.places || 1) - pr.length), la = aeshDansClasse(x.classe, x.date, x.debut, x.fin);
       if (!passe) { aPourvoir += reste; prises += pr.length; }
       const venues = pr.map(p => `<span class="pill ok" title="${p.parCoordination ? 'Choisie par la coordination' : "Positionnée dans l'appli en ligne"} le ${frDate(String(p.priseLe || '').slice(0, 10))}">✓ ${esc(((aesh(p.remplacantId) || {}).nom || '?'))}</span>${commence ? '' : ` <button class="btn sm no-print" style="padding:1px 7px" onclick="changerPriseOcc('${esc(p.occId)}')">Changer</button> <button class="btn sm no-print" style="padding:1px 7px" title="Elle ne vient plus : la place redevient libre" onclick="retirerPriseOcc('${esc(p.occId)}')">Retirer</button>`}`).join('<br>');
-      const libre = reste && !commence ? `${venues ? '<br>' : ''}<span class="pill ${pr.length ? 'warn' : 'bad'}">${reste} place${reste > 1 ? 's' : ''} à pourvoir</span> <button class="btn sm no-print" style="padding:1px 7px" onclick="renfortAttribuer('${rf.id}','${esc(c.id)}','${x.date}')">Choisir une collègue</button>` : (!pr.length && commence ? '<span class="small muted">personne</span>' : '');
-      return `<tr id="${ancreRenfort(rf.id, c.id, x.date)}" style="${passe ? 'opacity:.55' : ''}"><td class="small"><b>${dateCourte(x.date)}</b><br>${c.debut}–${c.fin}</td><td class="small">${classeHtml(e)}${sansNomEleve(c.matiere) ? ' · <span class="muted">' + esc(sansNomEleve(c.matiere)) + '</span>' : ''}</td><td class="small muted"><a href="#/eleves/${e.id}" style="color:inherit">${esc(e.nom)} ${esc(e.prenom)}</a></td><td>${venues}${libre}</td></tr>`; }).join('');
-    return `<div class="card" id="rf-${rf.id}" style="margin-bottom:14px;border-left:4px solid var(--ok)"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="margin:0"><a href="#/aesh/${a.id}" style="color:inherit">${esc(a.nom)}</a> ${absente(a) ? `<span class="pill bad" title="Elle est notée absente : le renfort est sans doute à arrêter">absente (${esc(String(a.statut).toLowerCase())})</span>` : '<span class="pill ok">présente</span>'} <span class="pill warn">${esc(rf.motif)}</span> <span class="small muted">${periodeRenfort(rf)} · ${rf.places || 1} collègue${(rf.places || 1) > 1 ? 's' : ''} par créneau</span></h2>
+      const libre = reste && !commence ? `${venues ? '<br>' : ''}<span class="pill ${pr.length ? 'warn' : 'bad'}">${reste} place${reste > 1 ? 's' : ''} à pourvoir</span> <button class="btn sm no-print" style="padding:1px 7px" onclick="renfortAttribuer('${rf.id}','${esc(x.crId)}','${x.date}')">Choisir une collègue</button>` : (!pr.length && commence ? '<span class="small muted">personne</span>' : '');
+      return `<tr id="${ancreRenfort(rf.id, x.crId, x.date)}" style="${passe ? 'opacity:.55' : ''}"><td class="small"><b>${dateCourte(x.date)}</b><br>${x.debut}–${x.fin}</td><td class="small">${esc(x.matiere || '—')}${x.salle ? '<br><span class="muted">salle ' + esc(x.salle) + '</span>' : ''}</td><td class="small">${la.length ? la.map(y => `<span class="pill neutral">${esc(y.nom)}</span>`).join(' ') : '<span class="muted">aucune AESH</span>'}</td><td>${venues}${libre}</td></tr>`; }).join('');
+    return `<div class="card" id="rf-${rf.id}" style="margin-bottom:14px;border-left:4px solid var(--ok)"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="margin:0">${esc(cl)} <span class="pill warn">${esc(rf.motif)}</span> <span class="small muted">${periodeRenfort(rf)} · ${rf.places || 1} collègue${(rf.places || 1) > 1 ? 's' : ''} par créneau${a ? ` · demandé par <a href="#/aesh/${a.id}" style="color:inherit">${esc(a.nom)}</a>${absente(a) ? ' <span class="pill bad">absente</span>' : ''}` : ' · demandé par la coordination'}</span></h2>
       <span class="no-print"><button class="btn sm primary" onclick="prevenirRenfort('${rf.id}')">Prévenir l'équipe</button> <button class="btn sm" onclick="demanderRenfort('','${rf.id}')">Modifier</button> <button class="btn sm" onclick="terminerRenfort('${rf.id}')">Arrêter le renfort</button></span></div>
       ${rf.note ? `<div class="small" style="margin:6px 0 0">Message pour les collègues : « ${esc(rf.note)} »</div>` : ''}
-      ${rows ? `<table class="t compact" style="margin-top:8px"><thead><tr><th>Date et horaire</th><th>Classe</th><th>Élève</th><th>Collègue(s) en renfort</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="small muted" style="margin-top:6px">Aucun créneau (emploi du temps modifié depuis ?) : clique sur Modifier.</div>'}</div>`; }).join('');
+      ${rows ? `<table class="t compact" style="margin-top:8px"><thead><tr><th>Date et horaire</th><th>Cours</th><th>Déjà dans la classe</th><th>Collègue(s) en renfort</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="small muted" style="margin-top:6px">Aucun créneau : clique sur Modifier.</div>'}</div>`; }).join('');
   const anciens = (S.renforts || []).filter(rf => !act.includes(rf)).sort((x, y) => (y.debut || '').localeCompare(x.debut || '')).slice(0, 40);
-  const histo = anciens.map(rf => { const a = aesh(rf.aeshId), P = prisesRenfort(rf).filter(p => `${p.date}T${p.fin}` <= now), noms = [...new Set(P.map(p => prenomA(p.remplacantId)))];
-    return `<tr><td>${esc(a ? a.nom : '?')}</td><td>${esc(rf.motif)}</td><td>${periodeRenfort(rf)}${rf.clos ? ' <span class="pill neutral">arrêté</span>' : ''}</td><td>${noms.length ? esc(noms.join(', ')) + ` <span class="small muted">(${P.length} créneau${P.length > 1 ? 'x' : ''})</span>` : '<span class="muted">personne</span>'}</td><td class="no-print" style="text-align:right"><button class="btn sm ghost" onclick="supprimerRenfort('${rf.id}')" title="Effacer de l'historique">✕</button></td></tr>`; }).join('');
+  const histo = anciens.map(rf => { const a = rf.aeshId ? aesh(rf.aeshId) : null, P = prisesRenfort(rf).filter(p => `${p.date}T${p.fin}` <= now), noms = [...new Set(P.map(p => prenomA(p.remplacantId)))];
+    return `<tr><td>${esc(classeDuRenfort(rf))}${a ? ' <span class="small muted">(' + esc(a.nom) + ')</span>' : ''}</td><td>${esc(rf.motif)}</td><td>${periodeRenfort(rf)}${rf.clos ? ' <span class="pill neutral">arrêté</span>' : ''}</td><td>${noms.length ? esc(noms.join(', ')) + ` <span class="small muted">(${P.length} créneau${P.length > 1 ? 'x' : ''})</span>` : '<span class="muted">personne</span>'}</td><td class="no-print" style="text-align:right"><button class="btn sm ghost" onclick="supprimerRenfort('${rf.id}')" title="Effacer de l'historique">✕</button></td></tr>`; }).join('');
   const st = statsRenforts(), lignesSt = sortAesh(equipe()).filter(a => st[a.id]).map(a => { const s2 = st[a.id]; return `<tr><td><span class="dot" style="background:${couleurAesh(a)}"></span> ${esc(a.nom)}</td><td class="num">${s2.donnes || '—'}</td><td class="num">${s2.hDonnees ? hf(s2.hDonnees) : '—'}</td><td class="num">${s2.recus || '—'}</td></tr>`; }).join('');
   const kpi = (v, l, k = '') => `<div class="kpi ${k}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
   $('#page').innerHTML = `<div class="kpis" style="margin-bottom:14px">${kpi(act.length, 'renfort' + (act.length > 1 ? 's' : '') + ' en cours', act.length ? 'warn' : 'ok')}${kpi(aPourvoir, 'place' + (aPourvoir > 1 ? 's' : '') + ' à pourvoir', aPourvoir ? 'bad' : 'ok')}${kpi(prises, 'place' + (prises > 1 ? 's' : '') + ' prise' + (prises > 1 ? 's' : ''), 'ok')}</div>
-    <p class="small muted" style="margin:0 0 12px">Le renfort sert quand une AESH <b>présente</b> a besoin d'une collègue en plus, ponctuellement : évaluation, classe chargée, plusieurs élèves à aider… Elle n'est <b>pas</b> notée absente. Ses créneaux apparaissent dans le lien personnel des collègues (rubrique « Renforts demandés ») : celles qui ont un moment libre, par exemple un élève absent, se positionnent. Tu peux aussi choisir toi-même. Les renforts ne comptent pas dans les compteurs d'absences et de remplacements.</p>
+    <p class="small muted" style="margin:0 0 12px">Le renfort sert quand une <b>classe</b> a besoin d'une AESH en plus, ponctuellement : évaluation, classe chargée, plusieurs élèves à aider… Personne n'est noté absent. Tu choisis la classe, le jour ou la semaine, et les créneaux de l'emploi du temps de la classe. Chaque créneau indique les AESH déjà dans la classe : la collègue peut venir avec elles ou à un autre moment. Les créneaux apparaissent dans le lien personnel des collègues (rubrique « Renforts demandés ») ; tu peux aussi choisir toi-même. Les renforts ne comptent pas dans les compteurs d'absences et de remplacements.</p>
     ${cartes || '<div class="empty">Aucun renfort en cours. Clique sur « + Demander un renfort ».</div>'}
-    ${lignesSt ? `<div class="card" style="margin-top:14px"><h2>Compteur des renforts <span class="small muted">créneaux déjà passés</span></h2><table class="t compact"><thead><tr><th>AESH</th><th class="num">Renforts donnés</th><th class="num">Heures données</th><th class="num">Renforts reçus</th></tr></thead><tbody>${lignesSt}</tbody></table></div>` : ''}
-    ${histo ? `<div class="card" style="margin-top:14px"><h2>Renforts terminés</h2><table class="t compact"><thead><tr><th>AESH aidée</th><th>Motif</th><th>Période</th><th>Venues en renfort</th><th class="no-print"></th></tr></thead><tbody>${histo}</tbody></table></div>` : ''}`;
+    ${lignesSt ? `<div class="card" style="margin-top:14px"><h2>Compteur des renforts <span class="small muted">créneaux déjà passés</span></h2><table class="t compact"><thead><tr><th>AESH</th><th class="num">Renforts donnés</th><th class="num">Heures données</th><th class="num">Renforts demandés</th></tr></thead><tbody>${lignesSt}</tbody></table></div>` : ''}
+    ${histo ? `<div class="card" style="margin-top:14px"><h2>Renforts terminés</h2><table class="t compact"><thead><tr><th>Classe</th><th>Motif</th><th>Période</th><th>Venues en renfort</th><th class="no-print"></th></tr></thead><tbody>${histo}</tbody></table></div>` : ''}`;
 }
 
 /* ====================== SEGPA / ULIS ====================== */
