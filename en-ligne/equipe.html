@@ -19,7 +19,14 @@ button{font:inherit;font-size:16px;padding:10px 16px;border:0;border-radius:10px
 button.second{background:transparent;color:var(--bleu);border:1px solid var(--bleu)}button:disabled{opacity:.5}
 .note{white-space:pre-wrap;background:var(--fond);border-radius:8px;padding:10px;margin-top:8px;font-size:15px}
 .vide{color:var(--gris);text-align:center;padding:18px}
-.badge{display:inline-block;background:var(--okf);color:var(--ok);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:650}.carte.renfort{border-left:4px solid var(--ok)}
+.badge{display:inline-block;background:var(--okf);color:var(--ok);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:650}
+/* 08/12 : présentation plus visuelle (couleur par type, jour en pastille de couleur) */
+.carte{border-left:5px solid var(--bord,var(--ligne))}.carte.renfort{--bord:#1E9A8A}.carte.rempl{--bord:#D98F17}.carte.ds{--bord:#2F6FB3}
+h2 .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.tete{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.j{display:inline-block;padding:2px 10px;border-radius:8px;color:#fff;font-weight:700;font-size:14px;background:var(--c)}.hr{font-weight:650;font-size:16px}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:650;color:#fff;background:var(--bord)}
+.ligne2{margin-top:6px;font-size:15px}.qui{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;font-size:13px;color:var(--gris)}.qui span{background:var(--fond);border-radius:999px;padding:2px 9px;color:var(--texte);font-weight:600}
+.carte button{width:100%}.carte.renfort button:not(.second){background:#1E9A8A}.carte.rempl button:not(.second){background:#C07A0E}
 .fiche{display:inline-block;margin-top:6px;color:var(--bleu);font-weight:600;text-decoration:none}@media (prefers-color-scheme:dark){.fiche{color:#7FB2CF}}
 </style></head><body><header id="h">Équipe AESH</header><main id="m"><div class="carte gris">Chargement…</div></main>
 <script src="js/sync-config.js"></script>
@@ -33,6 +40,8 @@ const maintenant = () => { const d = new Date(); return `${d.getFullYear()}-${p2
 const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const jour = iso => JOURS[new Date(iso + 'T12:00').getDay()] + ' ' + iso.slice(8, 10) + '/' + iso.slice(5, 7);
 const hh = t => String(t || '').replace(':', 'h');
+const COUL_J = ['#8E9AAF', '#2F6FB3', '#7B4FC0', '#1E9A8A', '#D9822B', '#C2477D', '#8E9AAF'];
+const tete = (date, debut, fin, extra = '') => `<div class="tete"><span class="j" style="--c:${COUL_J[new Date(date + 'T12:00').getDay()]}">${jour(date)}</span>${debut ? `<span class="hr">${hh(debut)} – ${hh(fin)}</span>` : ''}${extra}</div>`;
 const MEM = 'equipe-aesh-envoyes-' + CLE;
 let moi = null, prises = {}, envoyes = {}; try { envoyes = JSON.parse(localStorage.getItem(MEM)) || {}; } catch (e) {}
 const garder = () => { try { localStorage.setItem(MEM, JSON.stringify(envoyes)); } catch (e) {} };
@@ -71,8 +80,8 @@ function afficher() {
   const D = (moi.demandes || []).slice().sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut));
   const carteC = c => {
     const p = prises[c.id], pris = p && !p.annulee, aMoi = pris && p.aeshId === moi.aeshId, debute = commence(c.date, c.debut), occ = !aMoi && occupee(c.date, c.debut, c.fin);
-    return `<div class="carte ${aMoi ? 'moi' : pris ? 'pris' : ''}"><div class="t">${jour(c.date)} · ${hh(c.debut)}–${hh(c.fin)}</div>
-      <div>${c.eleve ? `Élève n° <b>${esc(c.eleve)}</b>` : (c.classe ? 'Classe ' + esc(c.classe) : 'Élève')}${c.matiere ? ' · ' + esc(c.matiere) : ''}</div>
+    return `<div class="carte rempl ${aMoi ? 'moi' : pris ? 'pris' : ''}">${tete(c.date, c.debut, c.fin)}
+      <div class="ligne2">${c.eleve ? `Élève n° <b>${esc(c.eleve)}</b>` : (c.classe ? 'Classe ' + esc(c.classe) : 'Élève')}${c.matiere ? ' · ' + esc(c.matiere) : ''}</div>
       ${c.fiche ? `<a class="fiche" href="${esc(c.fiche)}" target="_blank" rel="noopener">Voir la fiche de l'élève ›</a>` : ''}
       <div class="gris">${c.site ? esc(c.site) + ' · ' : ''}remplace ${esc(c.absent)}${c.semaine ? ' · semaine ' + esc(c.semaine) : ''}</div>
       ${aMoi ? `<div class="etat">✓ Tu prends ce créneau</div>${debute ? '' : verrou(c.date, c.debut) ? VERROU : `<button class="second" onclick="agir('annule','${c.id}')">Je ne peux plus</button>`}`
@@ -83,13 +92,12 @@ function afficher() {
   const carteR = g => {
     const c = g.c, P = g.places.map(x => ({ x, p: prises[x.id] && !prises[x.id].annulee ? prises[x.id] : null })), moiP = P.find(o => o.p && o.p.aeshId === moi.aeshId), libres = P.filter(o => !o.p), debute = commence(c.date, c.debut), occ = !moiP && occupee(c.date, c.debut, c.fin);
     const autres = P.filter(o => o.p && o.p.aeshId !== moi.aeshId).map(o => esc(o.p.nom || 'une collègue'));
-    return `<div class="carte renfort ${moiP ? 'moi' : !libres.length ? 'pris' : ''}"><div class="t">${jour(c.date)} · ${hh(c.debut)}–${hh(c.fin)}</div>
-      <div><span class="badge">Renfort · ${esc(c.renfort)}</span></div>
-      <div style="margin-top:4px">${c.classe ? 'Classe <b>' + esc(c.classe) + '</b>' : 'Avec <b>' + esc(c.aide || '') + '</b> (elle est en classe)'}${c.matiereSeule ? ' · ' + esc(c.matiereSeule) : ''}${c.salle ? ' · salle ' + esc(c.salle) : ''}${c.eleve ? ` · élève n° <b>${esc(c.eleve)}</b>` : ''}</div>
-      ${c.classe ? `<div class="gris">${c.presents && c.presents.length ? 'Déjà dans la classe : <b>' + c.presents.map(esc).join(', ') + '</b>. Tu peux venir avec elle' + (c.presents.length > 1 ? 's' : '') + '.' : 'Aucune AESH dans la classe à ce moment.'}${c.aide ? ' Demandé par ' + esc(c.aide) + '.' : ''}</div>` : ''}
+    return `<div class="carte renfort ${moiP ? 'moi' : !libres.length ? 'pris' : ''}">${tete(c.date, c.debut, c.fin, `<span class="tag">${esc(c.renfort)}</span>`)}
+      <div class="ligne2">${c.classe ? '<b>' + esc(c.classe) + '</b>' : 'Avec <b>' + esc(c.aide || '') + '</b>'}${c.matiereSeule ? ' · ' + esc(c.matiereSeule) : ''}${c.salle ? ' · salle ' + esc(c.salle) : ''}${c.eleve ? ` · élève n° <b>${esc(c.eleve)}</b>` : ''}</div>
+      ${c.classe && c.presents && c.presents.length ? `<div class="qui">Déjà là : ${c.presents.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${autres.length ? `<div class="qui">En renfort : ${autres.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
       ${c.fiche ? `<a class="fiche" href="${esc(c.fiche)}" target="_blank" rel="noopener">Voir la fiche de l'élève ›</a>` : ''}
-      ${c.note ? `<div class="note">${esc(c.note)}</div>` : ''}
-      <div class="gris">${c.site ? esc(c.site) + ' · ' : ''}${g.places.length > 1 ? g.places.length + ' collègues demandées' : '1 collègue demandée'}${autres.length ? ' · déjà en renfort : ' + autres.join(', ') : ''}${c.semaine ? ' · semaine ' + esc(c.semaine) : ''}</div>
+      ${c.note ? `<div class="note">💬 ${esc(c.note)}</div>` : ''}
+      <div class="gris" style="margin-top:4px">${libres.length && !moiP ? libres.length + ' place' + (libres.length > 1 ? 's' : '') + ' libre' + (libres.length > 1 ? 's' : '') : ''}${c.aide && c.classe ? (libres.length && !moiP ? ' · ' : '') + 'demandé par ' + esc(c.aide) : ''}</div>
       ${moiP ? `<div class="etat">✓ Tu viens en renfort</div>${debute ? '' : verrou(c.date, c.debut) ? VERROU : `<button class="second" onclick="agir('annule','${moiP.x.id}')">Je ne peux plus</button>`}`
         : !libres.length ? `<div class="gris" style="margin-top:6px">Complet, merci !</div>`
         : debute ? '<div class="gris" style="margin-top:6px">Le cours a commencé</div>'
@@ -98,15 +106,15 @@ function afficher() {
   const carteD = d => {
     const k = 'd' + d.id, pos = envoyes[k] ? envoyes[k] === 'candidat' : d.positionne, occ = occupee(d.date, d.debut, d.fin);
     const urg = /^urgence/i.test(d.type || ''); // 07/12 : aide urgente demandée par la direction
-    return `<div class="carte ${d.validee ? 'moi' : ''}" ${urg ? 'style="border-left:6px solid var(--err)"' : ''}>${urg ? '<div class="badge" style="background:#FDECEA;color:#8E1F14">🚨 URGENT · demandé par la direction</div>' : ''}<div class="t">${urg ? 'À partir du ' + jour(d.date).toLowerCase() : jour(d.date) + ' · ' + hh(d.debut) + '–' + hh(d.fin)}</div>
-      <div>${esc(urg ? d.type.replace(/^urgence\s*:\s*/i, '') : d.type)} · classe ${esc(d.classe)}${d.salle ? ' · salle ' + esc(d.salle) : ''}</div>${urg && d.duree ? `<div class="gris">Durée prévue : ${esc(d.duree)}</div>` : ''}${d.prof ? `<div class="gris">Demandé par ${esc(d.prof)}</div>` : ''}
+    return `<div class="carte ds ${d.validee ? 'moi' : ''}" ${urg ? 'style="--bord:var(--err)"' : ''}>${urg ? '<div class="badge" style="background:#FDECEA;color:#8E1F14;margin-bottom:6px">🚨 URGENT · demandé par la direction</div>' : ''}${urg ? tete(d.date, '', '', '<span class="gris">et jours suivants</span>') : tete(d.date, d.debut, d.fin)}
+      <div class="ligne2">${esc(urg ? d.type.replace(/^urgence\s*:\s*/i, '') : d.type)} · classe ${esc(d.classe)}${d.salle ? ' · salle ' + esc(d.salle) : ''}</div>${urg && d.duree ? `<div class="gris">Durée prévue : ${esc(d.duree)}</div>` : ''}${d.prof ? `<div class="gris">Demandé par ${esc(d.prof)}</div>` : ''}
       ${d.validee && (envoyes[k] ? envoyes[k] === 'retrait' : d.desiste) ? `<div class="alerte">Tu t'es désistée : la coordinatrice est prévenue.</div>${commence(d.date, d.debut) ? '' : `<button onclick="candidat('candidat','${d.id}')">Finalement, je peux venir</button>`}`
         : d.validee ? `<div class="etat">✓ C'est toi qui accompagnes</div>${commence(d.date, d.debut) ? '' : verrou(d.date, d.debut) ? VERROU : `<button class="second" onclick="candidat('retrait','${d.id}')">Je ne peux plus venir</button>`}${d.note ? `<div class="note"><b>Élève et aides</b> (effacé le lendemain)\n${esc(d.note)}</div>` : '<div class="gris" style="margin-top:6px">La coordinatrice t\'enverra les infos sur l\'élève.</div>'}`
         : pos ? `<div class="etat">✓ Tu es positionnée</div><div class="gris">La coordinatrice choisit et te prévient par mail.</div><button class="second" onclick="candidat('retrait','${d.id}')">Retirer ma proposition</button>`
         : `${occ ? '<div class="alerte">Attention : tu as déjà un accompagnement à cette heure.</div>' : ''}<button onclick="candidat('candidat','${d.id}')">Je suis disponible</button>`}</div>`;
   };
-  M.innerHTML = `${G.length ? `<h2>Renforts demandés</h2><p class="gris" style="margin:-4px 0 10px">Une classe a besoin d'une AESH en plus (évaluation, beaucoup d'élèves…). Si tu es libre, par exemple ton élève est absent, viens aider : avec la collègue déjà là, ou à un autre moment.</p>${G.map(carteR).join('')}` : ''}<h2>Créneaux à prendre</h2>${C.length ? C.map(carteC).join('') : '<div class="carte vide">Aucun créneau à prendre pour le moment.</div>'}
-    <h2>Demandes d'accompagnement (DS, évaluations)</h2>${D.length ? D.map(carteD).join('') : '<div class="carte vide">Aucune demande pour toi en ce moment.</div>'}
+  M.innerHTML = `${G.length ? `<h2><span class="pt" style="background:#1E9A8A"></span>Renforts demandés</h2><p class="gris" style="margin:-4px 0 10px">Une classe a besoin d'aide en plus. Tu es libre ? Viens !</p>${G.map(carteR).join('')}` : ''}<h2><span class="pt" style="background:#D98F17"></span>Créneaux à prendre</h2>${C.length ? C.map(carteC).join('') : '<div class="carte vide">Aucun créneau à prendre pour le moment.</div>'}
+    <h2><span class="pt" style="background:#2F6FB3"></span>Demandes d'accompagnement (DS, évaluations)</h2>${D.length ? D.map(carteD).join('') : '<div class="carte vide">Aucune demande pour toi en ce moment.</div>'}
     <p class="gris" style="text-align:center;margin-top:18px">Mis à jour ${moi.maj ? 'le ' + new Date(moi.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}. Cette page est personnelle : ne partage pas ton lien.</p>`;
 }
 
