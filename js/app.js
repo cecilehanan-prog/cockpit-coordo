@@ -2074,7 +2074,7 @@ function pageDispositifs() {
 /* ====================== ROUTER ====================== */
 const routes = {
   questions: pageQuestions, evals: pageEvals, ess: pageEss, conseils: pageConseils, absences: pageAbsences, renforts: pageRenforts, synthese: pageSynthese, planning: pagePlanning, classes: pageClasses, eleves: pageEleves, aesh: pageAesh,
-  affectation: pageAffectation, dossiers: pageDossiers, archives: pageArchives, bibliotheque: pageBibliotheque, parametres: pageParametres, reperes: pageReperes, pps: pagePPS, 'synthese-aesh': pageSyntheseAesh, alertes: pageAlertes, dispositifs: pageDispositifs
+  affectation: pageAffectation, dossiers: pageDossiers, archives: pageArchives, bibliotheque: pageBibliotheque, parametres: pageParametres, reperes: pageReperes, pps: pagePPS, 'synthese-aesh': pageSyntheseAesh, detail: pageDetail, alertes: pageAlertes, dispositifs: pageDispositifs
 };
 const view = { planning: 'classe', planningSite: '', elevesFilter: {}, sort: 'classe', aeshSite: '', classeSite: '', aeshFicheType: '', semaine: '', alerteCat: '' };
 window.toggleMenu = v => document.body.classList.toggle('menu-open', typeof v === 'boolean' ? v : !document.body.classList.contains('menu-open'));
@@ -2125,6 +2125,7 @@ function rendre() {
   assurerMenuRenfort(); $('#topactions').innerHTML = ''; majSemSel(); majCompteurAlertes(); majCompteursMenu(); majCompteurRenforts();
   const ss = document.getElementById('savestate'); if (ss && !ss.textContent) ss.textContent = 'Données chargées';
   $('#brand-sub').textContent = (S.etablissement || 'Suivi AESH') + ' · ' + S.annee;
+  const bb = document.getElementById('btn-back'); if (bb) bb.style.display = name === 'synthese' || !routes[name] && !(name === 'eleves' || name === 'aesh' || name === 'pps') ? 'none' : ''; // Synthèse = page de départ : pas de bouton retour (08/12)
   const page = $('#page'); page.className = 'page';
   if (name === 'eleves' && id) { ficheEleve(id); bandeauEss(); return allerCible(); }
   if (name === 'aesh' && id) { ficheAesh(id); bandeauEss(); return allerCible(); }
@@ -2145,7 +2146,8 @@ function pageSynthese() {
   const al = alertes();
   const kpi = (v, l, k = '', href = '') => href ? `<a href="${href}" class="kpi ${k}" style="text-decoration:none;color:inherit;cursor:pointer"><div class="v">${v}</div><div class="l">${l}</div></a>` : `<div class="kpi ${k}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
   // Détail Ordinaire / ULIS / SEGPA sous le total (demande de Hanan du 26/11), toujours dans cet ordre
-  const rep = (o, u, sg, f = x => x, clic = '') => `<div class="rep"><span class="rep-o${clic ? ' clic' : ''}"${clic ? ` onclick="event.preventDefault();event.stopPropagation();${clic}" title="Voir ces élèves"` : ''}><b>${f(o)}</b>Ordinaire</span><span class="rep-u"><b>${f(u)}</b>ULIS</span><span class="rep-s"><b>${f(sg)}</b>SEGPA</span></div>`;
+  // 08/12 : chaque petite case ouvre sa page de détail (#/detail/<base><voie>)
+  const rep = (o, u, sg, f = x => x, base = '') => `<div class="rep"><span class="rep-o clic" onclick="${lienDetail(base + 'ord')}"><b>${f(o)}</b>Ordinaire</span><span class="rep-u clic" onclick="${lienDetail(base + 'ulis')}"><b>${f(u)}</b>ULIS</span><span class="rep-s clic" onclick="${lienDetail(base + 'segpa')}"><b>${f(sg)}</b>SEGPA</span></div>`;
   const hU = heuresDispositif('ULIS'), hS = heuresDispositif('SEGPA');
   const classes = S.classes.slice().sort(cmpClasse).map(c => { const s = stats(elevesDe(c)); return { l: c.nom, h: '#/classes', segs: [{ v: s.couv, c: 'var(--ok)', t: 'couvert' }, { v: Math.max(0, s.reste), c: 'var(--bad)', t: 'reste' }, { v: s.prev, c: 'var(--warn)', t: 'prévisionnel' }], right: `${s.n} élève${s.n > 1 ? 's' : ''}` }; }).filter(x => x.right !== '0 élèves');
   const aeshRows = sortAesh(equipe()).map(a => { const c = charge(a); return { l: a.nom, h: '#/aesh/' + a.id, max: a.quotite || 0, segs: [{ v: c.ind, c: 'var(--indiv)', t: 'individuel' }, { v: c.mut, c: 'var(--mutu)', t: 'mutualisé' }, ...(c.autres ? [{ v: c.autres, c: '#8A93A6', t: 'collectif' }] : []), ...(c.coordo ? [{ v: c.coordo, c: COULEUR_COORDO, t: 'coordo' }] : [])], right: a.quotite == null ? '? h' : `${hf(c.tot)} / ${a.quotite}` }; });
@@ -2154,12 +2156,13 @@ function pageSynthese() {
   $('#page').innerHTML = `<div class="print-title">Synthèse PAS — ${esc(S.annee)}</div>
   <div class="kpis">
     ${(() => { const f = effectifSuivis(), d = dontDisp(f.segpa, f.ulis), dI = dontDisp(f.segpaI, f.ulisI), dM = dontDisp(f.segpaM, f.ulisM);
-      const det = [`<b>${f.notifies}</b> notifié${f.notifies > 1 ? 's' : ''} MDPH`, f.renouv ? `<b>${f.renouv}</b> renouvellement${f.renouv > 1 ? 's' : ''} déposé${f.renouv > 1 ? 's' : ''}` : '', f.premiere ? `<b>${f.premiere}</b> 1<sup>re</sup> demande${f.premiere > 1 ? 's' : ''} déposée${f.premiere > 1 ? 's' : ''}` : '', f.autres ? `<b>${f.autres}</b> dossier${f.autres > 1 ? 's' : ''} à monter / vigilance` : ''].filter(Boolean).join('<br>');
-      return `<a href="javascript:gotoElevesType('')" class="kpi" style="text-decoration:none;color:inherit;cursor:pointer"><div class="v">${f.n}</div><div class="l">élèves suivis</div>${rep(f.n - f.ulis - f.segpa, f.ulis, f.segpa)}<div class="small" style="margin-top:6px;line-height:1.45;border-top:1px solid var(--line);padding-top:5px">${det}</div><div class="small muted" style="margin-top:4px">Heures SEGPA et heures collectives ULIS hors quota horaire.</div></a>` + kpi(f.ind, 'individuels' + rep(f.ind - f.ulisI - f.segpaI, f.ulisI, f.segpaI, x => x, "gotoElevesOrdType('Individuel')"), 'indiv', "javascript:gotoElevesType('Individuel')") + kpi(f.mut, 'mutualisés' + rep(f.mut - f.ulisM - f.segpaM, f.ulisM, f.segpaM, x => x, "gotoElevesOrdType('Mutualisé')"), 'mutu', "javascript:gotoElevesType('Mutualisé')"); })()}
-    ${kpi(hf(r.vol + hU + hS), 'volume horaire disponible AESH / semaine (hors arrêts longue durée)' + rep(r.vol, hU, hS, hf) + '<div class="small muted" style="margin-top:4px">Ordinaire : avec la part ordinaire des AESH ULIS. ULIS / SEGPA : heures des AESH du dispositif pour le dispositif.</div>', 'indiv')}${(() => { const ordAct = S.eleves.filter(e => isActive(e) && !dispositifDe(e)); const hInd = ordAct.filter(e => e.type === 'Individuel').reduce((t, e) => t + (e.heures || 0), 0); const mutE = ordAct.filter(e => e.type === 'Mutualisé'); const nCl = new Set(mutE.map(e => e.classe)).size;
-      return `<div class="kpi"><div class="v">${hf(hs.cible + hU + hS)}</div><div class="l">volume horaire total à couvrir / semaine</div>${rep(hs.cible, hU, hS, hf)}<div class="small" style="margin-top:6px;line-height:1.45;border-top:1px solid var(--line);padding-top:5px">Ordinaire : dont <b>${hf(hInd)}</b> pour les élèves en individuel (quotités notifiées)<br>dont <b>${hf(hs.cible - hInd)}</b> pour les mutualisés, partagées par classe${nCl ? ` (${nCl} classe${nCl > 1 ? 's' : ''} avec des mutualisés, ${mutE.length} élève${mutE.length > 1 ? 's' : ''} mutualisé${mutE.length > 1 ? 's' : ''})` : ''}<br><span class="muted">ULIS / SEGPA : couvertes par les AESH du dispositif.</span></div></div>`; })()}${kpi(hf(hs.couv), 'volume d\'heures déjà attribuées aux AESH sur ces heures à couvrir', hs.reste > 0 ? 'warn' : 'ok')}
-    ${kpi(r.manq ? '?' : hf(r.reste), r.manq ? 'volume d\'heures restant disponible (quotités manquantes)' : 'volume d\'heures restant disponible', r.manq ? 'warn' : (r.reste < 0 ? 'bad' : 'ok'))}
-    ${(() => { const n = nbClassesSuivies(), nI = (S.classes || []).filter(seulementIndiv).length, nM = n - nI; return `<div class="kpi" style="cursor:pointer" onclick="gotoClassesToutes()"><div class="v">${n}</div><div class="l">classe${n > 1 ? 's' : ''} en voie ordinaire avec au moins un élève suivi</div><div class="rep rep2"><span class="rep-i" onclick="event.stopPropagation();gotoClassesIndiv()" title="Voir ces classes et leurs élèves"><b>${nI}</b>seulement des individuels</span><span class="rep-m" onclick="event.stopPropagation();gotoClassesMutu()" title="Voir ces classes et leurs élèves"><b>${nM}</b>avec des mutualisés</span></div></div>`; })()}
+      const dl = (cle, html) => `<span class="dt-lien" onclick="${lienDetail('eleves:' + cle + ':tous')}">${html}</span>`;
+      const det = [dl('notif', `<b>${f.notifies}</b> notifié${f.notifies > 1 ? 's' : ''} MDPH`), f.renouv ? dl('renouv', `<b>${f.renouv}</b> renouvellement${f.renouv > 1 ? 's' : ''} déposé${f.renouv > 1 ? 's' : ''}`) : '', f.premiere ? dl('premiere', `<b>${f.premiere}</b> 1<sup>re</sup> demande${f.premiere > 1 ? 's' : ''} déposée${f.premiere > 1 ? 's' : ''}`) : '', f.autres ? dl('autres', `<b>${f.autres}</b> dossier${f.autres > 1 ? 's' : ''} à monter / vigilance`) : ''].filter(Boolean).join('');
+      return `<a href="#/detail/eleves:tous:tous" class="kpi" style="text-decoration:none;color:inherit;cursor:pointer"><div class="v">${f.n}</div><div class="l">élèves suivis</div>${rep(f.n - f.ulis - f.segpa, f.ulis, f.segpa, x => x, 'eleves:tous:')}<div class="small kpi-det">${det}</div><div class="small muted kpi-note" style="margin-top:4px">Heures SEGPA et heures collectives ULIS hors quota horaire.</div></a>` + kpi(f.ind, 'individuels' + rep(f.ind - f.ulisI - f.segpaI, f.ulisI, f.segpaI, x => x, 'eleves:Individuel:'), 'indiv', '#/detail/eleves:Individuel:tous') + kpi(f.mut, 'mutualisés' + rep(f.mut - f.ulisM - f.segpaM, f.ulisM, f.segpaM, x => x, 'eleves:Mutualisé:'), 'mutu', '#/detail/eleves:Mutualisé:tous'); })()}
+    ${kpi(hf(r.vol + hU + hS), 'volume horaire disponible AESH / semaine (hors arrêts longue durée)' + rep(r.vol, hU, hS, hf, 'vol:') + '<div class="small muted kpi-note" style="margin-top:4px">Ordinaire : avec la part ordinaire des AESH ULIS. ULIS / SEGPA : heures des AESH du dispositif pour le dispositif.</div>', 'indiv', '#/detail/vol:tous')}${(() => { const ordAct = S.eleves.filter(e => isActive(e) && !dispositifDe(e)); const hInd = ordAct.filter(e => e.type === 'Individuel').reduce((t, e) => t + (e.heures || 0), 0); const mutE = ordAct.filter(e => e.type === 'Mutualisé'); const nCl = new Set(mutE.map(e => e.classe)).size;
+      return `<a href="#/detail/cible:tous" class="kpi" style="text-decoration:none;color:inherit;cursor:pointer"><div class="v">${hf(hs.cible + hU + hS)}</div><div class="l">volume horaire total à couvrir / semaine</div>${rep(hs.cible, hU, hS, hf, 'cible:')}<div class="small kpi-det"><span class="kpi-long">Ordinaire :</span>${'<span class="dt-lien" onclick="' + lienDetail('cible:ind') + '"><span class="kpi-long">dont </span><b>' + hf(hInd) + '</b> <span class="kpi-long">pour les élèves </span>en individuel<span class="kpi-long"> (quotités notifiées)</span></span>'}${'<span class="dt-lien" onclick="' + lienDetail('cible:mut') + '"><span class="kpi-long">dont </span><b>' + hf(hs.cible - hInd) + '</b> <span class="kpi-long">pour les </span>mutualisés<span class="kpi-long">, partagées par classe</span></span>'}${nCl ? `<span class="dt-lien" onclick="${lienDetail('classes:mutu')}"><b>${nCl}</b> classe${nCl > 1 ? 's' : ''}<span class="kpi-long"> avec des mutualisés</span>, <b>${mutE.length}</b> élève${mutE.length > 1 ? 's' : ''} mutualisé${mutE.length > 1 ? 's' : ''}</span>` : ''}<span class="muted kpi-note">ULIS / SEGPA : couvertes par les AESH du dispositif.</span></div></a>`; })()}${kpi(hf(hs.couv), 'volume d\'heures déjà attribuées aux AESH sur ces heures à couvrir', hs.reste > 0 ? 'warn' : 'ok', '#/detail/attrib')}
+    ${kpi(r.manq ? '?' : hf(r.reste), r.manq ? 'volume d\'heures restant disponible (quotités manquantes)' : 'volume d\'heures restant disponible', r.manq ? 'warn' : (r.reste < 0 ? 'bad' : 'ok'), '#/detail/reste')}
+    ${(() => { const n = nbClassesSuivies(), nI = (S.classes || []).filter(seulementIndiv).length, nM = n - nI; return `<div class="kpi" style="cursor:pointer" onclick="allerDetail('classes:tous')"><div class="v">${n}</div><div class="l">classe${n > 1 ? 's' : ''} en voie ordinaire avec au moins un élève suivi</div><div class="rep rep2"><span class="rep-i" onclick="${lienDetail('classes:indiv')}" title="Voir ces classes et leurs élèves"><b>${nI}</b>seulement des individuels</span><span class="rep-m" onclick="${lienDetail('classes:mutu')}" title="Voir ces classes et leurs élèves"><b>${nM}</b>avec des mutualisés</span></div></div>`; })()}
   </div>
   <div class="grid g4" style="margin-bottom:14px">
     ${(() => { const L = equipe().filter(a => !absente(a) && a.quotite != null), C = L.map(a => charge(a)), som = f => C.reduce((t, c) => t + f(c), 0), vol = L.reduce((t, a) => t + a.quotite, 0);
@@ -2174,6 +2177,100 @@ function pageSynthese() {
   </div>
   <div class="card" style="margin-bottom:14px"><h2>AESH avec des heures à combler <span class="small muted">clic sur un nom pour ouvrir sa fiche</span></h2>${aeshResteRows.length ? `<div style="max-height:300px;overflow:auto">${hbars(aeshResteRows, { lw: 110 })}</div>` : '<div class="empty">Aucun AESH n\'a de reste disponible.</div>'}</div>
   <div class="card"><h2>Par site <span class="small muted">voie ordinaire, puis ULIS collège et SEGPA · ULIS / SEGPA : volume = heures des AESH du dispositif pour le dispositif</span></h2><table class="t"><thead><tr><th>Site</th><th class="num">Suivis</th><th class="num">Indiv.</th><th class="num">Mutu.</th><th class="num">Dossiers</th><th class="num">Cibles</th><th class="num">Couvertes</th><th class="num">Reste</th><th class="num">AESH</th><th class="num">Volume AESH</th><th class="num">Dispo</th></tr></thead><tbody>${bySite}</tbody></table></div>`;
+}
+/* ====================== SYNTHÈSE : PAGE DE DÉTAIL DE CHAQUE CHIFFRE (demande de Hanan du 08/12) ======================
+   Chaque chiffre de la Synthèse ouvre #/detail/<clé> : liste des élèves (NOM Prénom, classe, regroupés par classe), AESH et heures.
+   Toujours dans l'ordre Ordinaire / ULIS / SEGPA, individuels avant mutualisés. */
+window.allerDetail = cle => { location.hash = '#/detail/' + cle; };
+const lienDetail = cle => `event.preventDefault();event.stopPropagation();allerDetail('${cle}')`;
+function ensemblesSuivis() {
+  const act = S.eleves.filter(isActive);
+  return { ord: act.filter(e => !dispositifDe(e)), ulis: act.filter(e => dispositifDe(e) === 'ULIS' && e.statut === 'Notifié'), segpa: act.filter(e => dispositifDe(e) === 'SEGPA' && e.statut === 'Notifié') };
+}
+const VOIES = [['ord', 'Voie ordinaire', '#C2477D'], ['ulis', 'ULIS collège', '#3BA7D9'], ['segpa', 'SEGPA', '#8B5A2B']];
+const triEleves = (p, q) => { const cp = (S.classes || []).find(c => c.nom === p.classe), cq = (S.classes || []).find(c => c.nom === q.classe);
+  return (cp && cq ? cmpClasse(cp, cq) : 0) || String(p.classe || '').localeCompare(String(q.classe || ''), 'fr') || (p.type === q.type ? 0 : p.type === 'Individuel' ? -1 : 1) || String(p.nom).localeCompare(String(q.nom), 'fr') || String(p.prenom).localeCompare(String(q.prenom), 'fr'); };
+// Liste d'élèves regroupés par classe ; avecAttrib : montre heures attribuées / notifiées
+function listeElevesDetail(L, opt = {}) {
+  if (!L.length) return '<div class="empty">Aucun élève.</div>';
+  const parCl = []; L.slice().sort(triEleves).forEach(e => { const g = parCl[parCl.length - 1]; if (g && g.cl === e.classe) g.L.push(e); else parCl.push({ cl: e.classe, L: [e] }); });
+  return parCl.map(g => `<div class="dt-classe"><div class="dt-cl">${esc(g.cl || 'Sans classe')} <span class="muted">· ${g.L.length} élève${g.L.length > 1 ? 's' : ''}</span></div>${g.L.map(e => {
+    const A = affOf(e).filter(x => x.heures > 0 && aesh(x.aeshId)), c = couvertes(e), cv = couverture(e);
+    const aeshTxt = A.length ? A.map(x => `${esc(aesh(x.aeshId).nom)} <b>${hf(x.heures)}</b>`).join(' · ') : '<span style="color:var(--bad)">aucune AESH</span>';
+    const h = opt.attrib ? `<b>${hf(c)}</b><span class="muted"> / ${hf(e.heures)}</span>` : `<b>${hf(e.heures)}</b>`;
+    return `<a class="dt-el" href="#/eleves/${e.id}"><div class="dt-l1"><span class="dt-nom"><b>${esc(String(e.nom || '').toUpperCase())}</b> ${esc(e.prenom)}</span><span class="dt-h">${h}</span></div>
+      <div class="dt-l2"><span class="pill ${e.type === 'Individuel' ? 'indiv' : 'mutu'}">${e.type === 'Individuel' ? 'AESH-I' : 'AESH-M'}</span>${e.statut !== 'Notifié' ? ` <span class="pill warn">${esc(e.statut)}</span>` : ''} <span class="pill ${cv.k}">${esc(cv.l)}</span> <span class="dt-aesh">${aeshTxt}</span></div></a>`; }).join('')}</div>`).join('');
+}
+function totauxEleves(L, attrib) {
+  const nI = L.filter(e => e.type === 'Individuel').length, nM = L.length - nI, h = L.reduce((t, e) => t + (e.heures || 0), 0), c = L.reduce((t, e) => t + couvertes(e), 0);
+  return `<div class="dt-tot"><span><b>${L.length}</b> élève${L.length > 1 ? 's' : ''}</span><span><b>${nI}</b> individuel${nI > 1 ? 's' : ''}</span><span><b>${nM}</b> mutualisé${nM > 1 ? 's' : ''}</span><span><b>${hf(h)}</b> notifiées</span><span><b>${hf(c)}</b> attribuées</span></div>`;
+}
+const sectionVoie = (k, titre, coul, corps) => `<div class="card dt-sec" style="border-top:4px solid ${coul}"><h2 style="margin:0 0 8px">${titre}</h2>${corps}</div>`;
+function listeAeshDetail(rows, cols) {
+  if (!rows.length) return '<div class="empty">Aucune AESH.</div>';
+  return `<table class="t compact dt-t"><thead><tr><th>AESH</th>${cols.map(c => `<th class="num">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr class="row" onclick="location.hash='#/aesh/${r.a.id}'"><td><b>${esc(r.a.nom)}</b> <span class="small muted">${esc(r.a.site || '')}</span></td>${cols.map(c => { const v = c[1](r); return `<td class="num"${c[2] ? ` style="${c[2](r)}"` : ''}>${v == null ? '—' : hf(v)}</td>`; }).join('')}</tr>`).join('')}</tbody>
+  <tfoot><tr style="font-weight:700"><td>Total (${rows.length})</td>${cols.map(c => `<td class="num">${hf(rows.reduce((t, r) => t + (c[1](r) || 0), 0))}</td>`).join('')}</tr></tfoot></table>`;
+}
+function pageDetail() {
+  const cle = decodeURIComponent((location.hash.split('/')[2] || ''));
+  const [type, a1 = 'tous', a2 = 'tous'] = cle.split(':');
+  const E = ensemblesSuivis(), voiesDe = v => VOIES.filter(x => v === 'tous' || x[0] === v);
+  let titre = 'Détail', intro = '', corps = '';
+  const filtres = {
+    tous: [() => true, 'Élèves suivis'], Individuel: [e => e.type === 'Individuel', 'Élèves en individuel'], 'Mutualisé': [e => e.type === 'Mutualisé', 'Élèves mutualisés'],
+    notif: [e => e.statut === 'Notifié', 'Élèves notifiés MDPH'], renouv: [e => /^Dossier renouvellement/.test(e.statut || ''), 'Renouvellements déposés'],
+    premiere: [e => /^Dossier 1/.test(e.statut || ''), '1res demandes déposées'], autres: [e => e.statut !== 'Notifié' && !/^Dossier (renouvellement|1)/.test(e.statut || ''), 'Dossiers à monter / vigilance']
+  };
+  if (type === 'eleves') {
+    const [f, lib] = filtres[a1] || filtres.tous; titre = lib + (a2 !== 'tous' ? ' — ' + VOIES.find(x => x[0] === a2)[1] : '');
+    const secs = voiesDe(a2).map(([k, t, c]) => ({ k, t, c, L: E[k].filter(f) })).filter(s => s.L.length || a2 !== 'tous');
+    const tous = secs.flatMap(s => s.L); intro = totauxEleves(tous);
+    corps = secs.map(s => sectionVoie(s.k, `${s.t} <span class="pill neutral">${s.L.length}</span>`, s.c, listeElevesDetail(s.L))).join('');
+    if (a2 !== 'ord' && (a2 === 'tous' ? secs.some(s => s.k !== 'ord') : true)) corps += '<p class="small muted">ULIS collège et SEGPA : seuls les élèves notifiés MDPH sont comptés.</p>';
+  } else if (type === 'vol') {
+    titre = 'Volume horaire disponible AESH' + (a1 !== 'tous' ? ' — ' + VOIES.find(x => x[0] === a1)[1] : '');
+    const ok = equipe().filter(a => !a.longueDuree), ld = equipe().filter(a => a.longueDuree);
+    const sec = { ord: ok.filter(a => !a.dispositif || capaciteOrdinaire(a) > 0).map(a => ({ a, q: a.quotite, v: a.dispositif ? capaciteOrdinaire(a) : (a.quotite || 0) })),
+      ulis: ok.filter(a => a.dispositif === 'ULIS').map(a => ({ a, q: a.quotite, v: Math.max(0, (a.quotite || 0) - capaciteOrdinaire(a)) })),
+      segpa: ok.filter(a => a.dispositif === 'SEGPA').map(a => ({ a, q: a.quotite, v: Math.max(0, (a.quotite || 0) - capaciteOrdinaire(a)) })) };
+    const tot = voiesDe(a1).reduce((t, [k]) => t + sec[k].reduce((s, r) => s + r.v, 0), 0);
+    intro = `<div class="dt-tot"><span><b>${hf(tot)}</b> / semaine</span></div>`;
+    corps = voiesDe(a1).map(([k, t, c]) => sectionVoie(k, t, c, listeAeshDetail(sortAesh(sec[k].map(r => r.a)).map(a => sec[k].find(r => r.a === a)), [['Quotité', r => r.q], [k === 'ord' ? 'Pour l\'ordinaire' : 'Pour le dispositif', r => r.v]]))).join('')
+      + `<p class="small muted">Ordinaire : quotité des AESH de la voie ordinaire + part ordinaire des AESH ULIS / SEGPA.${ld.length ? ' Non comptées (arrêt longue durée) : ' + ld.map(a => esc(a.nom)).join(', ') + '.' : ''}</p>`;
+  } else if (type === 'cible') {
+    if (a1 === 'ulis' || a1 === 'segpa') {
+      const D = a1 === 'ulis' ? 'ULIS' : 'SEGPA', A = sortAesh(equipe().filter(a => !a.longueDuree && a.dispositif === D)), [, t, c] = VOIES.find(x => x[0] === a1);
+      titre = 'Heures à couvrir — ' + t; const L = S.eleves.filter(e => isActive(e) && dispositifDe(e) === D);
+      intro = `<div class="dt-tot"><span><b>${hf(heuresDispositif(D))}</b> / semaine</span><span>couvertes par les AESH du dispositif</span></div>`;
+      corps = sectionVoie(a1, 'AESH du dispositif', c, listeAeshDetail(A.map(a => ({ a })), [['Quotité', r => r.a.quotite], ['Part ordinaire', r => capaciteOrdinaire(r.a)], ['Pour le dispositif', r => Math.max(0, (r.a.quotite || 0) - capaciteOrdinaire(r.a))]]))
+        + sectionVoie(a1, `Élèves du dispositif <span class="pill neutral">${L.length}</span>`, c, listeElevesDetail(L));
+    } else {
+      const f = a1 === 'ind' ? e => e.type === 'Individuel' : a1 === 'mut' ? e => e.type === 'Mutualisé' : () => true, L = E.ord.filter(f);
+      titre = 'Heures à couvrir — voie ordinaire' + (a1 === 'ind' ? ', individuels' : a1 === 'mut' ? ', mutualisés' : '');
+      intro = totauxEleves(L);
+      corps = (a1 === 'tous' ? ['Individuel', 'Mutualisé'] : [a1 === 'ind' ? 'Individuel' : 'Mutualisé']).map(t => { const l = L.filter(e => e.type === t);
+        return sectionVoie('ord', `${t === 'Individuel' ? 'Individuels' : 'Mutualisés'} <span class="pill neutral">${l.length}</span> <span class="small muted">${hf(l.reduce((s, e) => s + (e.heures || 0), 0))}</span>`, t === 'Individuel' ? 'var(--indiv)' : 'var(--mutu)', listeElevesDetail(l)); }).join('');
+      if (a1 === 'tous') corps += '<p class="small muted">ULIS / SEGPA : heures couvertes par les AESH du dispositif (cases ULIS et SEGPA de la Synthèse).</p>';
+    }
+  } else if (type === 'attrib') {
+    titre = 'Heures déjà attribuées — voie ordinaire'; const L = E.ord;
+    intro = totauxEleves(L, true);
+    corps = sectionVoie('ord', 'Heures attribuées / heures notifiées', '#C2477D', listeElevesDetail(L, { attrib: true }));
+  } else if (type === 'reste') {
+    titre = 'Heures restant disponibles — voie ordinaire';
+    const rows = equipe().filter(a => !a.longueDuree).map(a => a.dispositif ? { a, q: capaciteOrdinaire(a), u: versOrdinaire(a) } : { a, q: a.quotite, u: charge(a).tot }).filter(r => r.q != null && !(r.a.dispositif && !r.q)).map(r => ({ ...r, r: (r.q || 0) - r.u })).sort((p, q) => q.r - p.r || nomFamille(p.a).localeCompare(nomFamille(q.a), 'fr'));
+    const tot = rows.reduce((t, r) => t + r.r, 0); intro = `<div class="dt-tot"><span><b>${hf(tot)}</b> restant</span></div>`;
+    corps = sectionVoie('ord', 'Par AESH (de la plus disponible à la moins disponible)', '#C2477D', listeAeshDetail(rows, [['Quotité ordinaire', r => r.q], ['Attribuées', r => r.u], ['Reste', r => r.r, r => `font-weight:700;color:${r.r < 0 ? 'var(--bad)' : r.r > 0 ? 'var(--ok)' : 'inherit'}`]]))
+      + '<p class="small muted">AESH ULIS / SEGPA : seulement leur part en voie ordinaire. Arrêts longue durée non comptés.</p>';
+  } else if (type === 'classes') {
+    const C = (S.classes || []).filter(c => elevesDe(c).some(e => !dispositifDe(e))).filter(c => a1 === 'indiv' ? seulementIndiv(c) : a1 === 'mutu' ? !seulementIndiv(c) : true).sort(cmpClasse);
+    titre = a1 === 'indiv' ? 'Classes avec seulement des individuels' : a1 === 'mutu' ? 'Classes avec des mutualisés' : 'Classes en voie ordinaire avec un élève suivi';
+    const L = C.flatMap(c => elevesDe(c).filter(e => !dispositifDe(e)));
+    intro = `<div class="dt-tot"><span><b>${C.length}</b> classe${C.length > 1 ? 's' : ''}</span></div>` + totauxEleves(L);
+    corps = sectionVoie('ord', 'Élèves par classe', a1 === 'indiv' ? 'var(--indiv)' : a1 === 'mutu' ? 'var(--mutu)' : '#C2477D', listeElevesDetail(L));
+  }
+  setTitle(titre);
+  $('#page').innerHTML = `<div class="no-print dt-haut"><button class="btn sm" onclick="location.hash='#/synthese'">← Synthèse</button></div><div class="print-title">${esc(titre)}</div>${intro}${corps}`;
 }
 function cmpClasse(a, b) { return SITES.indexOf(a.site) - SITES.indexOf(b.site) || NIVEAUX.indexOf(a.niveau) - NIVEAUX.indexOf(b.niveau) || a.nom.localeCompare(b.nom); }
 

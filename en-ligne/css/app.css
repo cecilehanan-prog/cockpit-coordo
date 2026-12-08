@@ -386,3 +386,37 @@ nav a .lib{min-width:0}nav a .lib .pill{margin-left:3px;vertical-align:1px;font-
 .kpi .rep.rep2{grid-template-columns:1fr 1fr}
 .kpi .rep .rep-m{border-color:var(--mutu)}.kpi .rep .rep-i{border-color:var(--indiv);cursor:pointer}.kpi .rep .rep-i:hover{background:#EFE9F7}
 .kpi .rep .rep-o.clic,.kpi .rep .rep-m{cursor:pointer}.kpi .rep .rep-o.clic:hover{background:#F7E8EF}.kpi .rep .rep-m:hover{background:#EAF5E4}
+
+/* ===== Synthèse : chaque chiffre ouvre une page de détail ; téléphone : 2 cases par ligne, compactes (08/12) ===== */
+.kpi{min-width:0}
+.kpi .kpi-det{margin-top:6px;line-height:1.45;border-top:1px solid var(--line);padding-top:5px}
+.kpi .kpi-det .dt-lien,.kpi .kpi-det .kpi-note{display:block}
+.kpi .dt-lien{cursor:pointer;border-radius:4px}.kpi .dt-lien:hover{background:#EEF3F8;text-decoration:underline}
+.kpi .rep .rep-u.clic,.kpi .rep .rep-s.clic{cursor:pointer}.kpi .rep .rep-u.clic:hover{background:#E6F4FB}.kpi .rep .rep-s.clic:hover{background:#F4ECE4}
+.dt-haut{margin:-4px 0 10px}
+.dt-tot{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.dt-tot span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px}
+.dt-sec{margin-bottom:12px}
+.dt-classe{margin-bottom:10px}
+.dt-cl{font-weight:700;font-size:13.5px;padding:4px 0;border-bottom:1px solid var(--line);margin-bottom:2px}
+.dt-el{display:block;padding:6px 4px;border-bottom:1px dashed var(--line);color:inherit;text-decoration:none}
+.dt-el:hover{background:#F5F7FA}
+.dt-l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.dt-h{white-space:nowrap;font-variant-numeric:tabular-nums}
+.dt-l2{margin-top:3px;font-size:12px;line-height:1.6}
+.dt-l2 .pill{font-size:10.5px;padding:0 6px}
+.dt-aesh{color:var(--muted)}.dt-aesh b{color:var(--ink,#1F2937);font-weight:600}
+.dt-t tr.row{cursor:pointer}.dt-t td.num{white-space:nowrap}
+@media (max-width:800px){
+  .kpis{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .kpi{padding:8px 8px 8px 9px;border-left-width:3px}
+  .kpi .v{font-size:20px}
+  .kpi .l{font-size:11px;line-height:1.25;margin-top:1px}
+  .kpi .rep{gap:3px;margin-top:5px}
+  .kpi .rep span{padding:2px 2px 2px 4px;font-size:9px;border-left-width:2px;min-width:0;overflow:hidden}
+  .kpi .rep b{font-size:12px;letter-spacing:-.02em}
+  .kpi .kpi-det{font-size:11px;line-height:1.35;margin-top:5px;padding-top:4px}
+  .kpi .kpi-note,.kpi .kpi-long{display:none!important}
+  .dt-t th,.dt-t td{padding:5px 4px;font-size:12px}
+  .dt-haut{display:none}.dt-t td .small.muted{display:none}
+}
