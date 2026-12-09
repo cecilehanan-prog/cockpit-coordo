@@ -1970,8 +1970,8 @@ function assurerMenuRenfort() {
    Version de base : js/outils-donnees.js (contenu général, aucune donnée d'élève). Dès que Hanan modifie une fiche ici, une copie
    complète est gardée dans S.outils (synchro chiffrée) et publiée dans Firebase (membres/outils) : elle remplace la version de base chez les collègues. */
 const PICTO_OUTILS = '<svg class="pic" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M8.5 12.5l2 2 4-4.5"/><path d="M8.5 18h7"/></svg>';
-// 09/12 (Hanan) : un seul groupe, dans cet ordre : Absences AESH, Renfort, Fiches élèves AESH, Fiches outils, DS, Urgences direction, Examens
-const ORDRE_MENU = ['absences', 'renforts', 'fiches', 'outils', 'evals', 'urgences', 'examens'];
+// 09/12 soir (Hanan) : un seul groupe, dans cet ordre : Absences AESH, Renfort, DS, Fiches élèves AESH, Fiches outils, Examens, Urgences direction
+const ORDRE_MENU = ['absences', 'renforts', 'evals', 'fiches', 'outils', 'examens', 'urgences'];
 function ordonnerMenu() {
   const nav = document.getElementById('nav'); if (!nav) return;
   const L = ORDRE_MENU.map(r => nav.querySelector(`a[href="#/${r}"]`)).filter(Boolean); let prev = L[0];
