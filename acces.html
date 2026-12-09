@@ -23,6 +23,9 @@ button{font:inherit;cursor:pointer}
 .gros .ic{flex:none;width:46px;height:46px;border-radius:12px;background:var(--bleu);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px}
 .gros b{font-size:18px;display:block}.gros span.gris{display:block}
 .nom{display:block;width:100%;text-align:left;border:1px solid var(--ligne);background:var(--carte);color:var(--texte);border-radius:12px;padding:13px 14px;margin-bottom:8px;font-size:17px;font-weight:600}
+.touches{display:grid;grid-template-columns:1fr 1fr;gap:12px}.touche{display:flex;flex-direction:column;gap:6px;min-height:150px;padding:16px 14px;border-radius:18px;background:var(--carte);border:1px solid var(--ligne);border-top:6px solid var(--t);text-decoration:none;color:var(--texte)}
+.touche .ti{width:44px;height:44px;border-radius:12px;background:var(--t);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}.touche b{font-size:18px;line-height:1.2}.touche small{color:var(--gris);font-size:13.5px}
+.evol{margin:18px 4px 12px;padding:12px 14px;border-radius:12px;background:var(--carte);border:1px dashed var(--ligne);font-size:14.5px;color:var(--gris);text-align:center}
 .lien{background:none;border:0;color:var(--lien);padding:8px 0;font-size:15px;font-weight:600}
 </style></head><body><header id="h">Équipe AESH</header><main id="m"><div class="carte gris">Chargement…</div></main>
 <script src="js/sync-config.js"></script>
@@ -77,8 +80,13 @@ function accueil() {
   const m = moi();
   if (!m) return choisirNom();
   document.getElementById('h').textContent = 'Bonjour ' + esc(m.n.split(' ')[0]);
-  M.innerHTML = `<a class="gros" href="equipe.html#e=${encodeURIComponent(ESP)}&p=${encodeURIComponent(m.p)}"><span class="ic">⇄</span><span><b>Remplacements et renforts</b><span class="gris">Créneaux à prendre, renforts demandés et demandes des profs (DS…)</span></span></a>
-    <a class="gros" href="fiches.html#e=${encodeURIComponent(ESP)}"><span class="ic">☰</span><span><b>Fiches élèves</b><span class="gris">Classe, accompagnement et aides de chaque élève</span></span></a>
+  const lienE = v => `equipe.html#e=${encodeURIComponent(ESP)}&p=${encodeURIComponent(m.p)}&v=${v}`; // 09/12 (Hanan) : grandes touches, 2 par ligne
+  M.innerHTML = `<div class="touches">
+      <a class="touche" style="--t:#D98F17" href="${lienE('rempl')}"><span class="ti">⇄</span><b>Remplacements</b><small>créneaux de collègues absentes</small></a>
+      <a class="touche" style="--t:#1E9A8A" href="${lienE('rf')}"><span class="ti">✚</span><b>Renforts</b><small>classes qui ont besoin d'aide</small></a>
+      <a class="touche" style="--t:#2F6FB3" href="${lienE('ds')}"><span class="ti">✎</span><b>Demandes des profs</b><small>DS, évaluations</small></a>
+      <a class="touche" style="--t:#7B4FC0" href="fiches.html#e=${encodeURIComponent(ESP)}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a></div>
+    <p class="evol">🌱 Notre application grandit avec nous : de nouvelles rubriques et des améliorations arrivent régulièrement, au fil de nos besoins et de nos idées.</p>
     <p class="gris" style="text-align:center">Ce n'est pas toi, ${esc(m.n)}&nbsp;? <button class="lien" id="chg">Changer de nom</button><br><button class="lien" id="out">Oublier le code sur ce téléphone</button></p>`;
   document.getElementById('chg').onclick = () => { garder(K_MOI, ''); choisirNom(); };
   document.getElementById('out').onclick = () => { garder(K_MOI, ''); garder(K_CODE, ''); EQ = null; demanderCode(''); };
