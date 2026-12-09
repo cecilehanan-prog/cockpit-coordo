@@ -154,6 +154,22 @@ async function republierUneFois(db, cfg, ctx) {
   const occ = (pub && pub.occurrences || []).filter(o => o.date >= auj()).map(o => { const p = prises[o.id]; return { id: o.id, creneauId: o.creneauId, date: o.date, debut: o.debut, fin: o.fin, semaine: o.semaine || '', eleve: numEleve(o.creneauId), fiche: numEleve(o.creneauId) ? lienFiche(numEleve(o.creneauId)) : '', site: o.site || '', matiere: o.matiere || '', classe: o.classe || '', prof: o.prof || '', salle: o.salle || '', absent: nomA(o.absentId), prisPar: p && !p.annulee ? p.aeshId : null, prisParNom: p && !p.annulee ? nomA(p.aeshId) : '',
     // 07/12 : RENFORT (la collègue est présente, on vient l'aider). Champs lus par le nouvel equipe.html ; l'ancien (Netlify) affiche « remplace … » : le texte ci-dessus est donc adapté.
     ...(o.renfort ? { renfort: o.renfort, renfortId: o.renfortId || '', aideId: o.absentId || '', aide: o.absentId ? nomA(o.absentId) : '', place: o.place || 1, places: o.places || 1, note: o.note || '', classe: o.classe || '', salle: o.salle || '', presents: o.presents || [], presentsIds: o.presentsIds || [], matiereSeule: o.matiere || '', matiere: 'RENFORT (' + o.renfort + ') · classe ' + (o.classe || '?') + (o.matiere ? ' · ' + o.matiere : ''), absent: (o.presents && o.presents.length ? o.presents.join(', ') : 'personne') + ' (renfort : personne n\'est absent)' } : {}) }; });
+  // 09/12 (Hanan) : AGENDA dans l'appli des collègues. Dates de la cité pour toutes ; ESS et conseils de classe SEULEMENT ceux des élèves de chaque AESH.
+  // Pas de nom d'élève en clair : numéro de fiche + classe (le prénom s'affiche sur le téléphone qui connaît le code d'équipe, comme les fiches).
+  const st = S() || {}, aujA = auj(), finDe = d => d.fin && d.fin > d.date ? d.fin : d.date, court = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  const datesCommunes = (st.datesEtab || []).filter(d => d.date && finDe(d) >= aujA).map(d => ({ date: d.date, fin: d.fin && d.fin > d.date ? d.fin : '', heure: d.heure || '', heureFin: d.heureFin || '', titre: court(d.titre, 120), detail: court(d.detail, 240) }))
+    .sort((x, y) => (x.date + x.heure).localeCompare(y.date + y.heure) || x.titre.localeCompare(y.titre, 'fr'));
+  const eleveActif = e => e && !e.archive && e.statut !== 'Sorti / fin de notification';
+  const elevesDe = id => { const vus = new Set(); return (st.affectations || []).filter(x => x.aeshId === id && ((x.heures ?? 0) > 0 || x.aConfirmer)).map(x => (st.eleves || []).find(e => e.id === x.eleveId)).filter(e => eleveActif(e) && !vus.has(e.id) && vus.add(e.id)); };
+  const ccN = c => normClasse(String(c || '').replace(/\bULIS\b/i, ''));
+  const agendaDe = a => {
+    const E = elevesDe(a.id), cls = new Set(E.map(e => ccN(e.classe)).filter(Boolean));
+    const ess = E.filter(e => e.essDate && e.essDate >= aujA).map(e => { const nf = (F.codes || {})[e.id] || ''; return { date: e.essDate, heure: e.essHeure || '', salle: e.essSalle || '', classe: e.classe || '', eleve: nf, fiche: nf ? lienFiche(nf) : '' }; })
+      .sort((x, y) => (x.date + x.heure).localeCompare(y.date + y.heure));
+    const conseils = (st.conseils || []).filter(c => c.date && c.date >= aujA && cls.has(ccN(c.classe))).map(c => ({ date: c.date, heure: c.heure || '', classe: c.classe || '', precision: c.precision || '', salle: c.salle || '' }))
+      .sort((x, y) => (x.date + x.heure).localeCompare(y.date + y.heure));
+    return { ess, conseils, dates: datesCommunes };
+  };
   const aEnvoyer = [], aMettre = {}; let n = 0;
   for (const a of equipeA()) {
     const cle = conf.membres[a.id]; if (!cle) continue;
@@ -161,7 +177,7 @@ async function republierUneFois(db, cfg, ctx) {
       .map(d => ({ id: d.id, date: d.date, debut: d.debut, fin: d.fin, classe: d.classe || '', salle: d.salle || '', type: d.type || '', prof: d.profNom || '', duree: estUrg(d) ? ((/^Durée prévue : ([^.]{1,40})\./.exec(d.commentaire || '') || [])[1] || '') : '', statut: d.statut, positionne: !!(cand[d.id] && cand[d.id][a.id]), validee: d.statut === 'acceptee' && d.aeshId === a.id, desiste: d.statut === 'acceptee' && d.aeshId === a.id && !!cand[d.id] && cand[d.id][a.id] === false, note: d.statut === 'acceptee' && d.aeshId === a.id && d.liberee && d.date >= auj() && !(cand[d.id] && cand[d.id][a.id] === false) ? (d.note || '') : '' }));
     const occupations = (S().creneaux || []).filter(c => c.aeshId === a.id || c.remplacantId === a.id).map(c => ({ jour: c.jour, debut: c.debut, fin: c.fin, groupe: c.groupe || null }));
     const doc = { aeshId: a.id, nom: a.nom, absente: !!(a.statut && a.statut !== 'Actif'), creneaux: occ.filter(o => !(o.renfort && o.aideId === a.id)), /* 08/12 (Hanan) : même une AESH prévue dans la classe voit le renfort : elle seule sait si son élève est absent */ // une AESH ne voit pas les renforts qu'elle demande
-      demandes: dem, occupations, quinzaines: (pub && pub.quinzaines) || {} };
+      demandes: dem, occupations, quinzaines: (pub && pub.quinzaines) || {}, agenda: agendaDe(a) };
     const h = JSON.stringify(doc); if (dernierHash[cle] === h) continue; aMettre[cle] = h;
     aEnvoyer.push({ path: racine(db, cfg).collection('membres').doc(cle).path, data: Object.assign(doc, { maj: new Date().toISOString() }) }); n++;
   }
