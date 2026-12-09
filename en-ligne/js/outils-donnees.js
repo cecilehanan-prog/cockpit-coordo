@@ -459,43 +459,118 @@ window.OUTILS_DEFAUT = {
       ]]
     ], pdf: ['destress'] },
 
-    { id: 'sens', ic: '◐', titre: 'Déficience auditive ou visuelle', court: 'entendre, voir : compenser au quotidien', s: [
+    { id: 'sourd', ic: '◖', titre: 'Élève sourd ou malentendant', court: 'audition, lecture labiale, LSF', s: [
       ['Comprendre', [
-        'Déficience auditive : de la gêne légère à la surdité. L\'élève peut porter des appareils, un implant, utiliser la LSF ou la LfPC.',
-        'Déficience visuelle : de la malvoyance à la cécité. Champ de vision, contraste, éblouissement : chaque élève est différent.',
-        'Suivre un cours demande un effort énorme (lire sur les lèvres, déchiffrer) : la fatigue arrive vite, surtout l\'après-midi.',
-        'Le PPS précise le matériel et les aides (SAPAD, SSEFS, SAAAIS) : nous nous y référons toujours.'
+        'De la gêne légère à la surdité profonde. L\'élève peut porter des appareils ou un implant, utiliser la LSF (langue des signes) ou la LfPC (code LPC).',
+        'Lire sur les lèvres ne donne qu\'une partie du message : l\'élève devine le reste, c\'est très fatigant.',
+        'Le bruit de fond (chaises, couloir, ventilation) brouille tout, même avec un appareil.',
+        'Le PPS précise les aides (interprète, codeur LPC, SSEFS, micro HF) : nous nous y référons toujours.'
       ]],
       ['En classe', [
-        'Audition : place devant, de côté par rapport à la fenêtre ; parler face à lui, sans main devant la bouche ; écrire les mots clés au tableau.',
-        'Audition : signaler qui parle pendant les échanges ; répéter les questions des camarades ; vidéos sous-titrées.',
-        'Vision : documents agrandis ou numériques (taille et contraste choisis par l\'élève), police simple, peu d\'éléments par page.',
-        'Vision : décrire à voix haute ce qui est montré au tableau ou à l\'écran ; donner le support avant le cours si possible.',
-        'Évaluation : tiers-temps, sujet adapté (agrandi, braille, numérique), salle calme si prévus.'
+        'Place devant, de côté, dos à la fenêtre (le visage de l\'enseignant éclairé, pas à contre-jour).',
+        'Parler face à lui, à son rythme normal, sans main devant la bouche ni chewing-gum.',
+        'Écrire au tableau les mots clés, les consignes, les devoirs et les dates.',
+        'Pendant les échanges : signaler qui parle, répéter les questions des camarades.',
+        'Vidéos sous-titrées ; transcription si pas de sous-titres.',
+        'Évaluation : consignes écrites, tiers-temps, dictée adaptée ou remplacée si prévus.'
       ]],
       ['Entre deux cours et hors classe', [
-        'Audition : annonces orales et alarmes peu entendues : prévenir l\'élève (changement de salle, exercice incendie).',
-        'Vision : repérer les trajets avec lui, signaler les obstacles, ne pas déplacer ses affaires.',
-        'Cantine, cour : endroits bruyants ou mal éclairés plus difficiles ; proposer un repère.'
+        'Annonces orales et alarmes : le prévenir nous-mêmes (changement de salle, exercice incendie).',
+        'Cantine et cour très bruyantes : se placer face à lui pour lui parler, dans un coin plus calme.',
+        'Encourager les échanges avec les camarades (quelques signes de base, se mettre face à lui).'
       ]],
       ['Stress, crise : que faire', [
-        'Fatigue et isolement sont fréquents : proposer une pause au calme.',
-        'Vérifier d\'abord le matériel (pile de l\'appareil, micro HF, loupe, tablette).',
-        'Rassurer en se plaçant face à lui (audition) ou en se présentant par son prénom (vision).'
+        'Fatigue auditive en fin de journée : proposer une pause au calme.',
+        'Vérifier d\'abord le matériel : pile, micro HF allumé, appareil bien en place.',
+        'Pour l\'attirer : toucher doucement l\'épaule ou faire un signe dans son champ de vision, jamais par surprise dans le dos.'
       ]],
       ['Matériel utile', [
-        'Audition : micro HF porté par l\'enseignant, appareils et piles de rechange, sous-titres.',
-        'Vision : loupe, télé-agrandisseur, tablette, logiciel d\'agrandissement ou de lecture d\'écran, cahiers à lignes renforcées.',
-        'Éclairage adapté, pas de reflets sur le tableau.'
+        'Micro HF porté par l\'enseignant (le rappeler en début de cours), piles de rechange.',
+        'Supports écrits du cours, sous-titres, applications de transcription si autorisées.',
+        'Cartes d\'expression pour les moments où l\'oral ne passe pas.'
       ]],
       ['À ne surtout pas faire', [
-        'Parler en tournant le dos ou en marchant (audition).',
-        'Hausser exagérément la voix ou articuler à l\'excès : ça déforme les lèvres.',
-        'Toucher ou guider un élève malvoyant sans le prévenir et sans lui proposer le bras.',
-        'Lui dire « regarde là » en montrant du doigt (vision).',
-        'Penser qu\'il n\'écoute pas ou ne suit pas par manque de volonté.'
+        'Parler en tournant le dos, en écrivant au tableau ou en marchant.',
+        'Crier ou articuler à l\'excès : ça déforme les lèvres et gêne la lecture labiale.',
+        'Dire « laisse tomber, ce n\'est pas important » quand il demande de répéter.',
+        'Penser qu\'il n\'écoute pas ou qu\'il est lent : il n\'a peut-être pas entendu.'
       ]]
     ], pdf: ['cartes'] },
+
+    { id: 'malvoyant', ic: '◉', titre: 'Élève aveugle ou malvoyant', court: 'vision, agrandissement, repères', s: [
+      ['Comprendre', [
+        'De la malvoyance à la cécité : acuité, champ de vision, contraste, éblouissement… chaque élève voit différemment.',
+        'Lire et suivre le tableau demande beaucoup d\'effort : la fatigue visuelle arrive vite.',
+        'L\'élève peut utiliser le braille, l\'agrandissement, une tablette ou un logiciel de lecture d\'écran.',
+        'Le PPS précise les aides (SAAAIS, transcription, matériel) : nous nous y référons toujours.'
+      ]],
+      ['En classe', [
+        'Place choisie avec l\'élève (près du tableau, dos à la lumière, loin des reflets).',
+        'Documents agrandis ou numériques, taille et contraste choisis par l\'élève, police simple, peu d\'éléments par page.',
+        'Dire à voix haute ce qui est écrit ou montré au tableau et à l\'écran.',
+        'Donner le support avant le cours si possible pour qu\'il le prépare.',
+        'Laisser plus de temps pour lire, chercher sur la page, écrire.',
+        'Évaluation : sujet adapté (agrandi, braille, numérique), tiers-temps, éclairage adapté si prévus.'
+      ]],
+      ['Entre deux cours et hors classe', [
+        'Repérer les trajets avec lui (escaliers, portes, marches) ; signaler les changements.',
+        'Ne pas déplacer ses affaires ni le mobilier sans le prévenir.',
+        'Pour guider : proposer le bras, il le prend au-dessus du coude ; annoncer marches et obstacles.'
+      ]],
+      ['Stress, crise : que faire', [
+        'Se présenter par son prénom en arrivant (« C\'est Nadia »), dire quand on part.',
+        'Fatigue visuelle : proposer une pause, fermer les yeux, passer à l\'oral.',
+        'Vérifier le matériel (tablette chargée, loupe, éclairage).'
+      ]],
+      ['Matériel utile', [
+        'Loupe, télé-agrandisseur, tablette ou ordinateur avec agrandissement ou synthèse vocale.',
+        'Cahiers à lignes renforcées, feutres noirs épais, pupitre incliné.',
+        'Éclairage adapté, pas de reflets sur le tableau ; craie ou feutre bien contrasté.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Dire « regarde là » ou « ça » en montrant du doigt : décrire avec des mots (« en haut à gauche »).',
+        'Toucher ou tirer l\'élève sans prévenir.',
+        'Laisser une porte entrouverte ou un sac au milieu du passage.',
+        'Faire à sa place ce qu\'il peut faire avec le bon outil.'
+      ]]
+    ], pdf: ['cartes'] },
+
+    { id: 'chronique', ic: '✚', titre: 'Épilepsie et maladies chroniques', court: 'PAI, fatigue, absences', s: [
+      ['Comprendre', [
+        'Épilepsie, diabète, asthme, allergies, maladies digestives… : beaucoup ont un PAI (projet d\'accueil individualisé) qui dit quoi faire.',
+        'La maladie et les traitements donnent souvent fatigue, troubles de l\'attention, absences répétées.',
+        'Épilepsie : certaines crises sont discrètes (absence de quelques secondes, regard fixe).',
+        'Nous ne faisons que ce que prévoit le PAI : les gestes médicaux ne sont pas notre rôle, sauf ce qui y est écrit.'
+      ]],
+      ['En classe', [
+        'Connaître le PAI de l\'élève et où est sa trousse d\'urgence.',
+        'Accepter les pauses prévues (boire, manger, aller à l\'infirmerie, toilettes).',
+        'Aider à rattraper l\'essentiel après une absence (cours photocopiés, résumé).',
+        'Évaluation : tiers-temps, pauses ou report si prévus.'
+      ]],
+      ['Entre deux cours et hors classe', [
+        'Sorties et EPS : vérifier que la trousse PAI suit l\'élève.',
+        'Cantine : respecter strictement le régime ou les allergies prévus.',
+        'Être attentive aux signes inhabituels (pâleur, malaise, regard fixe) et prévenir.'
+      ]],
+      ['Crise : que faire', [
+        'Suivre le PAI et appeler l\'infirmière ou le 15 selon le protocole.',
+        'Crise d\'épilepsie : protéger la tête, écarter ce qui est dangereux, noter l\'heure du début, mettre en position latérale de sécurité après la crise.',
+        'Ne rien mettre dans la bouche, ne pas retenir les mouvements.',
+        'Éloigner les autres élèves et rester avec lui jusqu\'à l\'arrivée des secours.'
+      ]],
+      ['Matériel utile', [
+        'Copie du PAI (sans le diffuser), trousse d\'urgence à portée.',
+        'Bouteille d\'eau, collation autorisée.',
+        'Fiche de liaison pour les cours manqués.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Donner un médicament non prévu par le PAI.',
+        'Mettre un objet dans la bouche pendant une crise d\'épilepsie.',
+        'Laisser l\'élève seul après un malaise.',
+        'Parler de sa maladie aux autres sans son accord et celui de la famille.'
+      ]]
+    ], pdf: [] },
 
     { id: 'tics', ic: '≋', titre: 'Tics et syndrome de Gilles de la Tourette', court: 'tics moteurs et vocaux', s: [
       ['Comprendre', [
