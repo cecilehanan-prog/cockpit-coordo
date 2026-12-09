@@ -46,6 +46,19 @@ h2 .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-righ
 .carte.note-moi{background:#FFF8D6;border-color:#E8D27A;--bord:#C9A227}@media (prefers-color-scheme:dark){.carte.note-moi{background:#3A3315;border-color:#6B5B1E}}.btns{display:flex;gap:8px}.btns button{flex:1}
 .ag-t{font-weight:700;font-size:17px;margin-top:6px}.ag-l{font-size:15px;margin-top:2px}.carte.ag{--bord:var(--ag)}.tag.ag{background:var(--ag)}
 .fiche{display:inline-block;margin-top:6px;color:var(--bleu);font-weight:600;text-decoration:none}@media (prefers-color-scheme:dark){.fiche{color:#7FB2CF}}
+/* 09/12 (Hanan) : couleurs PASTEL, plus douces à lire. On garde la couleur de chaque rubrique, mais en teinte claire ; texte foncé. */
+.touche{background:color-mix(in srgb,var(--t) 16%,var(--carte));border-color:color-mix(in srgb,var(--t) 30%,var(--carte));border-top:5px solid color-mix(in srgb,var(--t) 55%,var(--carte));box-shadow:none}
+.touche .ti{background:color-mix(in srgb,var(--t) 32%,var(--carte));color:var(--texte)}
+.nb{background:color-mix(in srgb,var(--t) 45%,var(--carte));color:var(--texte)}
+.cg{background:color-mix(in srgb,var(--t) 20%,var(--carte));border-color:color-mix(in srgb,var(--t) 35%,var(--carte));border-left:6px solid color-mix(in srgb,var(--t) 60%,var(--carte));color:var(--texte);box-shadow:none}
+.cg .cg-t,.cg .cg-s,.cg .cg-d,.cg .cg-moi{color:var(--texte)}.cg .cg-n{background:var(--carte);color:var(--texte);border:1px solid color-mix(in srgb,var(--t) 40%,var(--carte))}.cg.complet .cg-n{background:var(--carte)}.cg .abs-p{border:1px solid rgba(0,0,0,.12)}
+.titre-sel,.titre-sel[style]{background:color-mix(in srgb,var(--t) 22%,var(--carte))!important;color:var(--texte)!important;border-left:6px solid color-mix(in srgb,var(--t) 60%,var(--carte))}
+.carte.rempl{background:color-mix(in srgb,var(--bord) 14%,var(--carte))}
+.carte.renfort button:not(.second){background:color-mix(in srgb,#C85A12 30%,var(--carte));color:var(--texte)}.carte.rempl button:not(.second){background:color-mix(in srgb,#2E8B57 30%,var(--carte));color:var(--texte)}
+.carte{border-left-color:color-mix(in srgb,var(--bord,var(--ligne)) 60%,var(--carte))}
+.tag,.tag.ag{background:color-mix(in srgb,var(--ag,var(--bord)) 25%,var(--carte));color:var(--texte)}
+.bascule a.on{background:color-mix(in srgb,var(--bleu) 22%,var(--carte));color:var(--texte)}
+.abs-p{color:var(--texte)!important;background:color-mix(in srgb,var(--a) 40%,var(--carte))}
 </style></head><body><header id="h">Équipe AESH</header><main id="m"><div class="carte gris">Chargement…</div></main>
 <script src="js/sync-config.js"></script>
 <script src="js/outils-donnees.js?v=20261209r"></script>
@@ -270,7 +283,7 @@ function pageAgenda(h, N) {
 
 /* 09/12 (Hanan) : FICHES OUTILS pour accompagner nos élèves. Version de base : js/outils-donnees.js ; si la coordinatrice a modifié
    les fiches dans le cockpit, sa version (publiée dans membres/outils) remplace la version de base. Lecture seule pour l'équipe. */
-const OUT = '#A8790A';
+const OUT = '#F2A93B'; // 09/12 : orangé-abricot chaleureux (plus de moutarde)
 let OUTILS_PUB = null;
 async function chargerOutils() {
   try { const c = window.COCKPIT_FIREBASE, r = await fetch('https://firestore.googleapis.com/v1/projects/' + c.projectId + '/databases/(default)/documents/enligne/' + encodeURIComponent(E) + '/membres/outils?key=' + c.apiKey, { cache: 'no-store' });
@@ -293,11 +306,11 @@ function pageOutils(h, N) {
       const lien = x => { const g = (O.fiches || []).filter(y => y.id !== f.id && x.toLowerCase().includes(String(y.titre).toLowerCase())).sort((a, b) => b.titre.length - a.titre.length)[0];
         if (g) { const k = (g.s || []).findIndex(z => x.toLowerCase().includes('› ' + String(z[0]).toLowerCase())); return lienNav({ c: g.id, sec: k >= 0 ? String(k) : '' }); }
         const pk = Object.keys(PDF).find(k => x.toLowerCase().includes(String(PDF[k].titre).toLowerCase())); return pk ? PDF[pk].fichier : ''; };
-      M.innerHTML = `${retour({ sec: '' })}<div class="titre-sel" style="--t:${non ? '#2B2B2B' : OUT}"><b>${secIc(t, +SC)} ${esc(t)}</b></div>${(pts || []).map(x => { const l = /voir aussi/i.test(t) ? lien(x) : ''; return l ? `<a class="carte" style="--bord:${OUT};font-size:16.5px;display:block;text-decoration:none;color:inherit" href="${esc(l)}"${/\.pdf$/.test(l) ? ' target="_blank" rel="noopener"' : ''}>${esc(x)} <b style="color:${OUT}">›</b></a>` : `<div class="carte" style="--bord:${non ? '#2B2B2B' : OUT};font-size:16.5px">${non ? '⛔ ' : ''}${esc(x)}</div>`; }).join('') || '<div class="carte vide">Rien pour l\'instant.</div>'}
+      M.innerHTML = `${retour({ sec: '' })}<div class="titre-sel" style="--t:${non ? '#6B6B6B' : OUT}"><b>${secIc(t, +SC)} ${esc(t)}</b></div>${(pts || []).map(x => { const l = /voir aussi/i.test(t) ? lien(x) : ''; return l ? `<a class="carte" style="--bord:${OUT};font-size:16.5px;display:block;text-decoration:none;color:inherit" href="${esc(l)}"${/\.pdf$/.test(l) ? ' target="_blank" rel="noopener"' : ''}>${esc(x)} <b style="color:${OUT}">›</b></a>` : `<div class="carte" style="--bord:${non ? '#6B6B6B' : OUT};font-size:16.5px">${non ? '⛔ ' : ''}${esc(x)}</div>`; }).join('') || '<div class="carte vide">Rien pour l\'instant.</div>'}
         <div class="btns" style="margin-top:6px">${+SC > 0 ? `<a class="retour" style="flex:1" href="${lienNav({ sec: String(+SC - 1) })}">‹ ${esc(S2[+SC - 1][0])}</a>` : '<span style="flex:1"></span>'}${+SC < S2.length - 1 ? `<a class="retour" style="flex:1;text-align:right" href="${lienNav({ sec: String(+SC + 1) })}">${esc(S2[+SC + 1][0])} ›</a>` : ''}</div>`; return; }
     h.textContent = f.titre;
     M.innerHTML = `${retour({ c: '', sec: '' })}<div class="titre-sel" style="--t:${OUT}"><b>${esc(f.ic || '')} ${esc(f.titre)}</b><div style="font-size:14px;font-weight:400;opacity:.9">${esc(f.court || '')}</div></div>
-      <div class="touches">${S2.map(([t, pts], i) => { const non = secIc(t, i) === '⛔'; return `<a class="touche" style="--t:${non ? '#2B2B2B' : OUT};min-height:110px" href="${lienNav({ sec: String(i) })}"><span class="ti">${secIc(t, i)}</span><b>${esc(t)}</b><small>${(pts || []).length} point${(pts || []).length > 1 ? 's' : ''}</small></a>`; }).join('')}</div>
+      <div class="touches">${S2.map(([t, pts], i) => { const non = secIc(t, i) === '⛔'; return `<a class="touche" style="--t:${non ? '#6B6B6B' : OUT};min-height:110px" href="${lienNav({ sec: String(i) })}"><span class="ti">${secIc(t, i)}</span><b>${esc(t)}</b><small>${(pts || []).length} point${(pts || []).length > 1 ? 's' : ''}</small></a>`; }).join('')}</div>
       ${(f.pdf || []).filter(k => PDF[k]).length ? `<h2>À imprimer</h2><div class="touches">${f.pdf.map(lienPdf).join('')}</div>` : ''}`; return;
   }
   h.textContent = 'Fiches outils';
@@ -305,7 +318,7 @@ function pageOutils(h, N) {
   M.innerHTML = `${retour({ v: '', c: '', sec: '', t: '' })}<div class="bascule"><a class="${B ? '' : 'on'}" href="${lienNav({ t: '' })}">🧩 Par profil</a><a class="${B ? 'on' : ''}" href="${lienNav({ t: 'b' })}">🎯 Par besoin</a></div>
     <p class="gris" style="margin:0 0 10px">${B ? 'Partons de ce qui gêne l\'élève, quel que soit son profil : que faire tout de suite, puis pour prévenir.' : 'Pour comprendre chaque profil. Le PPS ou le PAP et l\'élève lui-même passent toujours en premier.'}</p>
     <div class="touches">${L.map(x => `<a class="touche" style="--t:${OUT};min-height:130px" href="${lienNav({ c: x.id })}"><span class="ti">${esc(x.ic || '•')}</span><b>${esc(x.titre)}</b><small>${esc(x.court || '')}</small></a>`).join('')}
-    ${B ? '' : `<a class="touche" style="--t:#5A4106;min-height:130px" href="${lienNav({ c: 'imprimer' })}"><span class="ti">⎙</span><b>À imprimer</b><small>cartes, grille d'observation, pause…</small></a>`}</div>
+    ${B ? '' : `<a class="touche" style="--t:#E8913A;min-height:130px" href="${lienNav({ c: 'imprimer' })}"><span class="ti">⎙</span><b>À imprimer</b><small>cartes, grille d'observation, pause…</small></a>`}</div>
     <p class="gris" style="text-align:center;margin-top:14px">Fiches tenues à jour par la coordinatrice${OUTILS_PUB && OUTILS_PUB.maj ? ' · ' + new Date(OUTILS_PUB.maj).toLocaleDateString('fr-FR') : ''}.</p>`;
 }
 
@@ -314,19 +327,19 @@ function pageMes(h, N, titre) {
   if (F === 'idees') { const OB = (outils().observer || (window.OUTILS_DEFAUT || {}).observer || []), G = (outils().pdf || {}).observation;
     h.textContent = 'Que observer ?';
     M.innerHTML = `${retour({ f: '' })}<p class="gris" style="margin:0 0 10px">Pour tous les profils. Nous notons des faits, avec l'heure, jamais un diagnostic. Seulement les initiales de l'élève.</p>${OB.map(([g, L]) => `<div class="carte" style="--bord:${AG_T.moi}"><div class="ag-t" style="margin-top:0">${esc(g)}</div>${L.map(x => `<div style="margin-top:6px">• ${esc(x)}</div>`).join('')}</div>`).join('')}
-      <button style="width:100%;background:${AG_T.moi}" onclick="location.hash='${lienNav({ f: 'obs' }).slice(1)}'">👁 Nouvelle observation</button>${G ? `<a class="fiche" style="display:block;text-align:center;margin-top:12px" href="${esc(G.fichier)}" target="_blank" rel="noopener">⎙ Grille d'observation à imprimer ›</a>` : ''}`; return; }
+      <button style="width:100%;background:color-mix(in srgb,${AG_T.moi} 30%,var(--carte));color:var(--texte)" onclick="location.hash='${lienNav({ f: 'obs' }).slice(1)}'">👁 Nouvelle observation</button>${G ? `<a class="fiche" style="display:block;text-align:center;margin-top:12px" href="${esc(G.fichier)}" target="_blank" rel="noopener">⎙ Grille d'observation à imprimer ›</a>` : ''}`; return; }
   if (F) { const obs = F === 'obs', x = MES.find(m => m.id === F) || { date: obs ? aujIso() : '', heure: obs ? maintenant().slice(11, 16) : '', texte: obs ? "Élève (initiales) :\nCours / lieu :\nAvant (ce qui s'est passé) :\nCe que j'observe (faits) :\nCe que j'ai essayé :\nEffet (+ / = / −) :" : '' };
     h.textContent = obs ? 'Nouvelle observation' : F === 'n' ? 'Nouvelle note' : 'Modifier';
     M.innerHTML = `${retour({ f: '' })}<div class="carte form-ag">${obs ? '<p class="gris" style="margin:0">Des faits, avec l\'heure, sans diagnostic. <a class="fiche" style="margin:0" href="' + lienNav({ f: 'idees' }) + '">💡 Idées</a></p>' : ''}<label for="mes-texte">${obs ? 'Mon observation' : 'Ma note'}</label><textarea id="mes-texte" rows="${obs ? 8 : 5}" maxlength="2000" placeholder="ex. apporter le cahier de liaison, rendez-vous avec la famille…">${esc(x.texte)}</textarea>
       <div class="deux"><div><label for="mes-date">Date (facultatif)</label><input id="mes-date" type="date" value="${esc(x.date)}"></div><div><label for="mes-heure">Heure</label><input id="mes-heure" type="time" step="300" value="${esc(x.heure)}"></div></div>
       <p class="gris" style="margin:8px 0 0">Avec une date, elle s'affiche aussi dans « Les 7 prochains jours ».</p>
-      <button style="width:100%;background:${AG_T.moi}" onclick="mesEnregistrer('${obs ? 'n' : esc(F)}')">Enregistrer</button></div>`;
+      <button style="width:100%;background:color-mix(in srgb,${AG_T.moi} 30%,var(--carte));color:var(--texte)" onclick="mesEnregistrer('${obs ? 'n' : esc(F)}')">Enregistrer</button></div>`;
     return; }
   h.textContent = titre;
   const avecDate = MES.filter(x => x.date).sort((a, b) => (a.date + (a.heure || '')).localeCompare(b.date + (b.heure || ''))), aVenir = avecDate.filter(x => x.date >= auj), passees = avecDate.filter(x => x.date < auj), notes = MES.filter(x => !x.date).sort((a, b) => String(b.le).localeCompare(String(a.le)));
   const carteNote = x => `<div class="carte note-moi"><div style="white-space:pre-wrap;font-size:16px">${esc(x.texte)}</div>${boutonsMes(x)}</div>`;
   M.innerHTML = `${retour({ a: '', f: '' })}<p class="gris" style="margin:0 0 10px">🔒 Ces notes et ces dates restent sur ce téléphone : personne d'autre ne les voit, pas même la coordinatrice.</p>
-    <button style="width:100%;margin:0 0 8px;background:${AG_T.moi}" onclick="location.hash='${lienNav({ f: 'n' }).slice(1)}'">＋ Ajouter une note ou une date</button>
+    <button style="width:100%;margin:0 0 8px;background:color-mix(in srgb,${AG_T.moi} 30%,var(--carte));color:var(--texte)" onclick="location.hash='${lienNav({ f: 'n' }).slice(1)}'">＋ Ajouter une note ou une date</button>
     <div class="btns" style="margin-bottom:14px"><button class="second" onclick="location.hash='${lienNav({ f: 'obs' }).slice(1)}'">👁 Nouvelle observation</button><button class="second" onclick="location.hash='${lienNav({ f: 'idees' }).slice(1)}'">💡 Que observer ?</button></div>
     ${aVenir.length ? `<h2><span class="pt" style="background:${AG_T.moi}"></span>Mes dates</h2>${aVenir.map(x => carteAg({ k: 'moi', date: x.date, heure: x.heure, x })).join('')}` : ''}
     ${notes.length ? `<h2><span class="pt" style="background:#C9A227"></span>Mes notes</h2>${notes.map(carteNote).join('')}` : ''}
