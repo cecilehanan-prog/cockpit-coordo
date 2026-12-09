@@ -1832,7 +1832,7 @@ function assurerStyleRV() {
 .rv-k .kpi{border-left-width:0;border-top:4px solid var(--primary)}.rv-k .kpi.ok{border-top-color:var(--ok);background:var(--ok-soft)}.rv-k .kpi.warn{border-top-color:var(--warn);background:var(--warn-soft)}.rv-k .kpi.bad{border-top-color:var(--bad);background:var(--bad-soft)}
 .rv-k .kpi.ok .v{color:var(--ok)}.rv-k .kpi.warn .v{color:#9A6208}.rv-k .kpi.bad .v{color:var(--bad)}.rv-k .kpi.info{border-top-color:#2F6FB3;background:#E7F0FA}.rv-k .kpi.info .v{color:#2F6FB3}
 .rv-card{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:16px;overflow:hidden;box-shadow:0 1px 3px rgba(20,40,60,.05)}
-.rv-card.abs{--rv:#D98F17;--rv-soft:#FDF3E1}.rv-card.rf{--rv:#1E9A8A;--rv-soft:#E2F4F1}
+.rv-card.abs{--rv:#2E8B57;--rv-soft:#E3F3E9}.rv-card.rf{--rv:#C85A12;--rv-soft:#FBE9DD}
 .rv-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;background:var(--rv-soft)}
 .rv-ico{width:40px;height:40px;border-radius:50%;background:var(--rv);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}.rv-ico svg{width:22px;height:22px}
 .rv-titre{flex:1;min-width:220px}.rv-titre h2{margin:0;font-size:18px;line-height:1.2}.rv-titre h2 a{color:inherit;text-decoration:none}
@@ -2229,13 +2229,31 @@ function render() {
   if (!memeHash) ORDRES = {};
   try { rendre(); } finally { dernierHash = location.hash || '#/synthese'; if (st) remettrePage(st); }
 }
+// 09/12 (Hanan) : un code couleur par thème, partout (cockpit + appli des collègues) : remplacements/absences vert, renforts orangé foncé,
+// demandes des profs violet, fiches élèves bleu ; le rouge est réservé aux urgences.
+const THEMES = { absences: 'abs', renforts: 'rf', evals: 'ds', fiches: 'fi', urgences: 'urg' };
+function assurerStyleTheme() {
+  if (document.getElementById('style-theme')) return;
+  const st = document.createElement('style'); st.id = 'style-theme';
+  st.textContent = `
+body[data-theme=abs]{--th:#2E8B57;--th-soft:#E3F3E9;--th-f:#1F6B42}body[data-theme=rf]{--th:#C85A12;--th-soft:#FBE9DD;--th-f:#9A430C}
+body[data-theme=ds]{--th:#7B4FC0;--th-soft:#EFE8FA;--th-f:#5B3796}body[data-theme=fi]{--th:#2F6FB3;--th-soft:#E7F0FA;--th-f:#235489}body[data-theme=urg]{--th:#C8443C;--th-soft:#F9E3E1;--th-f:#9E2F28}
+body[data-theme] #title{border-left:6px solid var(--th);padding-left:10px;color:var(--th-f)}
+body[data-theme] .rv-tuiles .rv-t,body[data-theme] .rv-tuiles .rv-t.ok,body[data-theme] .rv-tuiles .rv-t.bad,body[data-theme] .rv-tuiles .rv-t.warn,body[data-theme] .rv-tuiles .rv-t.info{border-top-color:var(--th);background:var(--th-soft)}
+body[data-theme] .rv-tuiles .rv-t .v{color:var(--th-f)!important}body[data-theme] .rv-tuiles.petites .rv-t{background:#fff}
+body[data-theme=abs] .rv-p.bad,body[data-theme=rf] .rv-p.bad{background:var(--th);color:#fff}
+body[data-theme=ds] #page .kpi,body[data-theme=urg] #page .kpi{border-left-color:var(--th)}body[data-theme=ds] #page .card,body[data-theme=urg] #page .card{border-top:4px solid var(--th)}
+body[data-theme] #topactions .btn.primary,body[data-theme] #page .rv-head .btn.primary,body[data-theme=ds] #page .btn.primary{background:var(--th);border-color:var(--th)}
+#nav a[href="#/absences"] .ico{color:#7FD6A2}#nav a[href="#/renforts"] .ico{color:#F5A26B}#nav a[href="#/evals"] .ico{color:#C2A6F2}#nav a[href="#/fiches"] .ico{color:#8CC4F2}`;
+  document.head.appendChild(st);
+}
 function rendre() {
   if (premierRendu) { premierRendu = false; if (!location.hash) { try { const d = JSON.parse(localStorage.getItem('cockpit-derniere-page') || 'null'); if (d && d.h && /^#\/[a-z]/.test(d.h) && Date.now() - d.t < 12 * 3600 * 1000) history.replaceState(null, '', d.h); } catch (e) { } } }
   const hash = location.hash || '#/synthese';
   const [, name, id] = hash.split('/');
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + name));
   document.querySelectorAll('#bottombar a').forEach(a => a.classList.toggle('on', a.dataset.r === name)); toggleMenu(false);
-  assurerMenuRenfort(); $('#topactions').innerHTML = ''; majSemSel(); majCompteurAlertes(); majCompteursMenu(); majCompteurRenforts();
+  assurerMenuRenfort(); assurerStyleTheme(); if (THEMES[name]) document.body.dataset.theme = THEMES[name]; else delete document.body.dataset.theme; $('#topactions').innerHTML = ''; majSemSel(); majCompteurAlertes(); majCompteursMenu(); majCompteurRenforts();
   const ss = document.getElementById('savestate'); if (ss && !ss.textContent) ss.textContent = 'Données chargées';
   $('#brand-sub').textContent = (S.etablissement || 'Suivi AESH') + ' · ' + S.annee;
   const bb = document.getElementById('btn-back'); if (bb) bb.style.display = name === 'synthese' || !routes[name] && !(name === 'eleves' || name === 'aesh' || name === 'pps') ? 'none' : ''; // Synthèse = page de départ : pas de bouton retour (08/12)
