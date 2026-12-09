@@ -22,6 +22,16 @@ button.second{background:transparent;color:var(--bleu);border:1px solid var(--bl
 .badge{display:inline-block;background:var(--okf);color:var(--ok);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:650}
 /* 08/12 : présentation plus visuelle (couleur par type, jour en pastille de couleur) */
 .carte{border-left:5px solid var(--bord,var(--ligne))}.carte.renfort{--bord:#1E9A8A}.carte.rempl{--bord:#D98F17}.carte.ds{--bord:#2F6FB3}
+.touches{display:grid;grid-template-columns:1fr 1fr;gap:12px}.touche{position:relative;display:flex;flex-direction:column;gap:6px;min-height:150px;padding:16px 14px;border-radius:18px;background:var(--carte);border:1px solid var(--ligne);border-top:6px solid var(--t);text-decoration:none;color:var(--texte)}
+.touche .ti{width:44px;height:44px;border-radius:12px;background:var(--t);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}.touche b{font-size:18px;line-height:1.2}.touche small{color:var(--gris);font-size:13.5px}
+.nb{position:absolute;top:12px;right:12px;min-width:30px;height:30px;padding:0 8px;border-radius:999px;background:var(--t);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.evol{margin:18px 4px 0;padding:12px 14px;border-radius:12px;background:var(--carte);border:1px dashed var(--ligne);font-size:14.5px;color:var(--gris);text-align:center}
+.retour{display:inline-block;margin:0 0 10px;color:var(--bleu);font-weight:650;text-decoration:none;font-size:16px}@media (prefers-color-scheme:dark){.retour{color:#7FB2CF}}
+.bascule{display:grid;grid-template-columns:1fr 1fr;background:var(--carte);border:1px solid var(--ligne);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}.bascule a{text-align:center;padding:9px;border-radius:9px;text-decoration:none;color:var(--gris);font-weight:650}.bascule a.on{background:var(--bleu);color:#fff}
+.cases{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cg{position:relative;display:flex;flex-direction:column;gap:3px;padding:12px;border-radius:14px;background:var(--carte);border:1px solid var(--ligne);border-left:6px solid var(--t);text-decoration:none;color:var(--texte);min-height:118px}
+.cg-d{align-self:flex-start;font-size:12px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.03em}.cg-t{font-size:24px;font-weight:750;line-height:1.1}.cg-s{font-size:13px;color:var(--gris)}
+.cg-n{margin-top:auto;align-self:flex-start;background:var(--t);color:#fff;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}.cg.complet{opacity:.55}.cg.complet .cg-n{background:var(--gris)}
+.cg-moi{position:absolute;top:10px;right:10px;font-size:12px;font-weight:700;color:var(--ok)}.titre-sel{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:var(--carte);border-left:6px solid var(--t);font-size:18px}
 h2 .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:1px}
 .tete{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .cal{display:inline-flex;flex-direction:column;align-items:center;width:46px;border:1px solid var(--ligne);border-radius:8px;overflow:hidden;background:var(--carte)}.cal .cj{width:100%;text-align:center;background:var(--c);color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:1px 0}.cal .cd{font-size:19px;font-weight:700;line-height:1.15}.cal .cm{font-size:9.5px;color:var(--gris);text-transform:uppercase;padding-bottom:2px}
@@ -74,6 +84,10 @@ const verrou = (date, debut) => { const d = new Date(`${date}T${debut}`); d.setH
 const VERROU = '<div class="gris" style="margin-top:6px">Moins de 4 heures avant le cours : si tu ne peux plus venir, appelle la coordinatrice.</div>';
 const horodatage = () => { const d = new Date(); return maintenant() + ':' + p2(d.getSeconds()) + '.' + String(d.getMilliseconds()).padStart(3, '0'); }; // ordre exact des réponses
 
+const nav = () => new URLSearchParams(location.hash.slice(1));
+const lienNav = o => { const q = nav(); Object.entries(o).forEach(([k, v]) => v ? q.set(k, v) : q.delete(k)); return '#' + q.toString(); };
+const retour = o => `<a class="retour" href="${lienNav(o)}">‹ Retour</a>`;
+window.addEventListener('hashchange', () => { afficher(); window.scrollTo(0, 0); });
 function afficher() {
   if (!moi) return;
   document.getElementById('h').textContent = 'Bonjour ' + (moi.nom || '').split(' ')[0];
@@ -85,7 +99,7 @@ function afficher() {
   const carteC = c => {
     const p = prises[c.id], pris = p && !p.annulee, aMoi = pris && p.aeshId === moi.aeshId, debute = commence(c.date, c.debut), occ = !aMoi && occupee(c.date, c.debut, c.fin);
     return `<div class="carte rempl ${aMoi ? 'moi' : pris ? 'pris' : ''}">${tete(c.date, c.debut, c.fin)}
-      <div class="ligne2">${c.eleve ? `Élève n° <b>${esc(c.eleve)}</b>` : (c.classe ? 'Classe ' + esc(c.classe) : 'Élève')}${c.matiere ? ' · ' + esc(c.matiere) : ''}</div>
+      <div class="ligne2">${c.classe ? '<b>' + esc(c.classe) + '</b>' : ''}${c.matiere ? (c.classe ? ' · ' : '') + esc(c.matiere) : ''}${c.salle ? ' · salle ' + esc(c.salle) : ''}</div>${c.prof ? `<div class="gris">Prof : ${esc(c.prof)}</div>` : ''}${c.eleve ? `<div class="gris">Élève n° <b>${esc(c.eleve)}</b></div>` : ''}
       ${c.fiche ? `<a class="fiche" href="${esc(c.fiche)}" target="_blank" rel="noopener">Voir la fiche de l'élève ›</a>` : ''}
       <div class="gris">${c.site ? esc(c.site) + ' · ' : ''}remplace ${esc(c.absent)}${c.semaine ? ' · semaine ' + esc(c.semaine) : ''}</div>
       ${aMoi ? `<div class="etat">✓ Tu prends ce créneau</div>${debute ? '' : verrou(c.date, c.debut) ? VERROU : `<button class="second" onclick="agir('annule','${c.id}')">Je ne peux plus</button>`}`
@@ -97,7 +111,7 @@ function afficher() {
     const c = g.c, P = g.places.map(x => ({ x, p: prises[x.id] && !prises[x.id].annulee ? prises[x.id] : null })), moiP = P.find(o => o.p && o.p.aeshId === moi.aeshId), libres = P.filter(o => !o.p), debute = commence(c.date, c.debut), occ = !moiP && occupee(c.date, c.debut, c.fin);
     const autres = P.filter(o => o.p && o.p.aeshId !== moi.aeshId).map(o => esc(o.p.nom || 'une collègue'));
     return `<div class="carte renfort ${moiP ? 'moi' : !libres.length ? 'pris' : ''}">${tete(c.date, c.debut, c.fin, `<span class="tag">${esc(c.renfort)}</span>`)}
-      <div class="ligne2">${c.classe ? '<b>' + esc(c.classe) + '</b>' : 'Avec <b>' + esc(c.aide || '') + '</b>'}${c.matiereSeule ? ' · ' + esc(c.matiereSeule) : ''}${c.salle ? ' · salle ' + esc(c.salle) : ''}${c.eleve ? ` · élève n° <b>${esc(c.eleve)}</b>` : ''}</div>
+      <div class="ligne2">${c.classe ? '<b>' + esc(c.classe) + '</b>' : 'Avec <b>' + esc(c.aide || '') + '</b>'}${c.matiereSeule ? ' · ' + esc(c.matiereSeule) : ''}${c.salle ? ' · salle ' + esc(c.salle) : ''}${c.eleve ? ` · élève n° <b>${esc(c.eleve)}</b>` : ''}</div>${c.prof ? `<div class="gris">Prof : ${esc(c.prof)}</div>` : ''}
       ${c.classe && c.presents && c.presents.length ? `<div class="qui">Prévue${c.presents.length > 1 ? 's' : ''} selon l'EDT : ${c.presents.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${autres.length ? `<div class="qui">En renfort : ${autres.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
       ${c.fiche ? `<a class="fiche" href="${esc(c.fiche)}" target="_blank" rel="noopener">Voir la fiche de l'élève ›</a>` : ''}
       ${c.note ? `<div class="note">💬 ${esc(c.note)}</div>` : ''}
@@ -117,9 +131,40 @@ function afficher() {
         : pos ? `<div class="etat">✓ Tu es positionnée</div><div class="gris">La coordinatrice choisit et te prévient par mail.</div><button class="second" onclick="candidat('retrait','${d.id}')">Retirer ma proposition</button>`
         : `${occ ? '<div class="alerte">Attention : tu as déjà un accompagnement à cette heure.</div>' : ''}<button onclick="candidat('candidat','${d.id}')">Je suis disponible</button>`}</div>`;
   };
-  M.innerHTML = `${G.length ? `<h2><span class="pt" style="background:#1E9A8A"></span>Renforts demandés</h2><p class="gris" style="margin:-4px 0 10px">Une classe a besoin d'aide en plus. Tu es libre ? Viens !</p>${G.map(carteR).join('')}` : ''}<h2><span class="pt" style="background:#D98F17"></span>Créneaux à prendre</h2>${C.length ? C.map(carteC).join('') : '<div class="carte vide">Aucun créneau à prendre pour le moment.</div>'}
-    <h2><span class="pt" style="background:#2F6FB3"></span>Demandes d'accompagnement (DS, évaluations)</h2>${D.length ? D.map(carteD).join('') : '<div class="carte vide">Aucune demande pour toi en ce moment.</div>'}
-    <p class="gris" style="text-align:center;margin-top:18px">Mis à jour ${moi.maj ? 'le ' + new Date(moi.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}. Cette page est personnelle : ne partage pas ton lien.</p>`;
+  // 09/12 (Hanan) : de grandes touches, une page par touche (flèche ← du téléphone pour revenir), cases par créneau horaire ou par classe
+  const N = nav(), V = N.get('v') || '', T = N.get('t') === 'c' ? 'c' : 'h', SEL = N.get('s') || '';
+  const maj = `<p class="gris" style="text-align:center;margin-top:18px">Mis à jour ${moi.maj ? 'le ' + new Date(moi.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}. Cette page est personnelle : ne partage pas ton lien.</p>`;
+  const libreC = c => { const p = prises[c.id]; return !(p && !p.annulee); }, aMoiC = c => { const p = prises[c.id]; return p && !p.annulee && p.aeshId === moi.aeshId; };
+  const libresG = g => g.places.filter(x => libreC(x)).length, aMoiG = g => g.places.some(aMoiC);
+  const nC = C.filter(libreC).length, nG = G.reduce((t, g) => t + libresG(g), 0), nD = D.filter(d => !d.validee).length;
+  const h = document.getElementById('h');
+  if (!V) {
+    h.textContent = 'Bonjour ' + (moi.nom || '').split(' ')[0];
+    M.innerHTML = `<div class="touches">
+      <a class="touche" style="--t:#D98F17" href="${lienNav({ v: 'rempl' })}"><span class="ti">⇄</span><b>Remplacements</b><small>${[nC ? nC + ' à prendre' : '', C.some(aMoiC) ? '✓ ' + C.filter(aMoiC).length + ' pour toi' : ''].filter(Boolean).join(' · ') || 'rien à prendre'}</small>${nC ? `<span class="nb">${nC}</span>` : ''}</a>
+      <a class="touche" style="--t:#1E9A8A" href="${lienNav({ v: 'rf' })}"><span class="ti">✚</span><b>Renforts</b><small>${[nG ? nG + ' place' + (nG > 1 ? 's' : '') + ' libre' + (nG > 1 ? 's' : '') : '', G.some(aMoiG) ? '✓ ' + G.filter(aMoiG).length + ' pour toi' : ''].filter(Boolean).join(' · ') || 'rien en ce moment'}</small>${nG ? `<span class="nb">${nG}</span>` : ''}</a>
+      <a class="touche" style="--t:#2F6FB3" href="${lienNav({ v: 'ds' })}"><span class="ti">✎</span><b>Demandes des profs</b><small>DS, évaluations${nD ? ' · ' + nD : ''}</small>${nD ? `<span class="nb">${nD}</span>` : ''}</a>
+      <a class="touche" style="--t:#7B4FC0" href="fiches.html#e=${encodeURIComponent(E)}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a></div>
+      <p class="evol">🌱 Notre application grandit avec nous : de nouvelles rubriques et des améliorations arrivent régulièrement, au fil de nos besoins et de nos idées.</p>${maj}`;
+    return;
+  }
+  if (V === 'ds') { h.textContent = 'Demandes des profs'; M.innerHTML = `${retour({ v: '' })}${D.length ? D.map(carteD).join('') : '<div class="carte vide">Aucune demande pour toi en ce moment.</div>'}${maj}`; return; }
+  const RF = V === 'rf', coul = RF ? '#1E9A8A' : '#D98F17';
+  h.textContent = RF ? 'Renforts' : 'Remplacements';
+  // éléments : un créneau à prendre (remplacement) ou un groupe de places (renfort)
+  const L = RF ? G.map(g => ({ c: g.c, libres: libresG(g), moi: aMoiG(g), html: () => carteR(g) })) : C.map(c => ({ c, libres: libreC(c) ? 1 : 0, moi: aMoiC(c), html: () => carteC(c) }));
+  const cle = o => T === 'c' ? (o.c.classe || 'Autre') : o.c.date + '|' + o.c.debut + '|' + o.c.fin;
+  const P = []; L.forEach(o => { const k = cle(o); let g = P.find(x => x.k === k); if (!g) P.push(g = { k, L: [] }); g.L.push(o); });
+  if (T === 'c') P.sort((a, b) => a.k.localeCompare(b.k, 'fr', { numeric: true }));
+  if (SEL) { const g = P.find(x => x.k === SEL);
+    M.innerHTML = `${retour({ s: '' })}${g ? `<div class="titre-sel" style="--t:${coul}">${T === 'c' ? `<b>${esc(g.k)}</b>` : tete(g.L[0].c.date, g.L[0].c.debut, g.L[0].c.fin)}</div>` + g.L.map(o => o.html()).join('') : '<div class="carte vide">Ce créneau n\'est plus à prendre.</div>'}${maj}`; return; }
+  const bascule = `<div class="bascule"><a class="${T === 'h' ? 'on' : ''}" href="${lienNav({ t: '' })}">⏱ Par heure</a><a class="${T === 'c' ? 'on' : ''}" href="${lienNav({ t: 'c' })}">🏫 Par classe</a></div>`;
+  const intro = RF ? '<p class="gris" style="margin:0 0 10px">Une classe a besoin d\'aide en plus : quand nous sommes libres (élève absent…), nous venons en renfort.</p>' : '<p class="gris" style="margin:0 0 10px">Une collègue est absente : quand nous sommes libres, nous prenons un de ses créneaux.</p>';
+  const caseG = g => { const n = g.L.reduce((t, o) => t + o.libres, 0), m = g.L.some(o => o.moi), c0 = g.L[0].c, cls = [...new Set(g.L.map(o => o.c.classe).filter(Boolean))];
+    const d = new Date(c0.date + 'T12:00'), haut = T === 'c' ? `<span class="cg-t">${esc(g.k)}</span><span class="cg-s">prochain : ${JOURS[d.getDay()].slice(0, 3).toLowerCase()}. ${c0.date.slice(8, 10)}/${c0.date.slice(5, 7)} · ${hh(c0.debut)}</span>`
+      : `<span class="cg-d" style="--c:${COUL_J[d.getDay()]}">${JOURS[d.getDay()].slice(0, 3)}. ${c0.date.slice(8, 10)}/${c0.date.slice(5, 7)}</span><span class="cg-t">${hh(c0.debut)}</span><span class="cg-s">jusqu'à ${hh(c0.fin)}${cls.length ? ' · ' + cls.map(esc).join(', ') : ''}</span>`;
+    return `<a class="cg ${n ? '' : 'complet'}" style="--t:${coul}" href="${lienNav({ s: g.k })}">${haut}<span class="cg-n">${n ? n + ' place' + (n > 1 ? 's' : '') : 'complet'}</span>${m ? '<span class="cg-moi">✓ toi</span>' : ''}</a>`; };
+  M.innerHTML = `${retour({ v: '', t: '', s: '' })}${bascule}${intro}${P.length ? `<div class="cases">${P.map(caseG).join('')}</div>` : `<div class="carte vide">${RF ? 'Aucun renfort demandé pour le moment.' : 'Aucun créneau à prendre pour le moment.'}</div>`}${maj}`;
 }
 
 async function agir(type, occId) {

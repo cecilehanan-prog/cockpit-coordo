@@ -1463,10 +1463,13 @@ function apercuEleve(e) {
     else if (/^[«"]/.test(n) && !contientNomEleve(n)) { const c = n.replace(/[«»"]/g, '').trim(); if (c.length > 4) aides.push(c.charAt(0).toUpperCase() + c.slice(1)); } });
   return { accompagnement: e.type === 'Individuel' ? 'Accompagnement individuel' : 'Accompagnement mutualisé (plusieurs élèves de la classe)', aides: [...new Set(aides)].slice(0, 6) };
 }
+// 09/12 : prof et salle du cours (EDT Pronote de l'élève) pour l'appli des collègues
+function coursDeLEleve(e, dt, d, f) { const j = (new Date(dt + 'T12:00:00').getDay() + 6) % 7 + 1, q = quinzaineDe(dt), sem = semestreDe(dt);
+  const c = (e.cours || []).find(x => +x.j === j && (!x.q || x.q === q) && (!x.per || x.per === sem) && t2m(x.d) < t2m(f) && t2m(x.f) > t2m(d)) || {}; return { prof: c.p || '', salle: c.s || '' }; }
 function construirePublication() {
   const ouv = (S.absences || []).filter(x => x.ouvert && !sortieAesh(aesh(x.aeshId))), occ = [];
   ouv.forEach(ab => creneauxACouvrir(ab.aeshId).filter(c => !c.remplacantId).forEach(c => { const e = eleve(c.eleveId);
-    datesAVenir(c).map(dt => ({ id: c.id + '@' + dt, date: dt, debut: c.debut, fin: c.fin, semaine: quinzaineDe(dt) })).filter(o => !(S.prisesOcc || []).some(p => p.occId === o.id && p.parCoordination)).forEach(o => occ.push({ ...o, creneauId: c.id, absenceId: ab.id, absentId: ab.aeshId, classe: e.classe, dispositif: libDisp(e) || (dispositifDe(e) || ''), site: e.site, matiere: sansNomEleve(c.matiere), ...(S.pubApercu ? { prenom: e.prenom, apercu: apercuEleve(e) } : {}) })); }));
+    datesAVenir(c).map(dt => ({ id: c.id + '@' + dt, date: dt, debut: c.debut, fin: c.fin, semaine: quinzaineDe(dt) })).filter(o => !(S.prisesOcc || []).some(p => p.occId === o.id && p.parCoordination)).forEach(o => occ.push({ ...o, creneauId: c.id, absenceId: ab.id, absentId: ab.aeshId, classe: e.classe, ...coursDeLEleve(e, o.date, c.debut, c.fin), dispositif: libDisp(e) || (dispositifDe(e) || ''), site: e.site, matiere: sansNomEleve(c.matiere), ...(S.pubApercu ? { prenom: e.prenom, apercu: apercuEleve(e) } : {}) })); }));
   occ.push(...occurrencesRenfort());
   const quinzaines = {}; for (let i = 0, d = lundiDe(aujourdhui()); i < 12; i++, d.setDate(d.getDate() + 7)) quinzaines[isoLocal(d)] = quinzaineDe(isoLocal(d)) || null;
   const aeshL = equipe().filter(a => !absente(a) && a.email).map(a => ({ id: a.id, nom: a.nom, email: a.email, dispositif: a.dispositif || null, classes: [...new Set(affOfAesh(a).filter(x => x.heures > 0).map(x => (eleve(x.eleveId) || {}).classe).filter(Boolean))],
@@ -1940,7 +1943,7 @@ function occurrencesRenfort() {
     const la = aeshDansClasse(x.classe, x.date, x.debut, x.fin);
     for (let k = 1; k <= (rf.places || 1); k++) { const id = idOccRenfort(rf, k, x.crId, x.date); if ((S.prisesOcc || []).some(p => p.occId === id && p.parCoordination)) continue;
       out.push({ id, date: x.date, debut: x.debut, fin: x.fin, semaine: quinzaineDe(x.date), creneauId: 'rf-' + rf.id + '-' + x.crId, renfortId: rf.id, absentId: rf.aeshId || '', renfort: rf.motif || 'Renfort', place: k, places: rf.places || 1, note: rf.note || '',
-        classe: x.classe, site: x.site || '', salle: x.salle || '', matiere: x.matiere || '', presentsIds: la.map(a => a.id), presents: la.map(a => a.nom) }); } }));
+        classe: x.classe, site: x.site || '', salle: x.salle || '', prof: x.prof || '', matiere: x.matiere || '', presentsIds: la.map(a => a.id), presents: la.map(a => a.nom) }); } }));
   return out;
 }
 function alertesRenforts() {
