@@ -51,6 +51,49 @@ window.OUTILS_DEFAUT = {
       ]]
     ], pdf: ['cartes', 'emotions', 'dabord'] },
 
+    { id: 'multi', ic: '⊕', titre: 'Élève à profils multiples', court: 'TDAH + TSA + HPI… : comment combiner', s: [
+      ['Comprendre', [
+        'Les profils se cumulent souvent (TDAH + TSA, TSA + HPI, dys + TDAH…). Ils ne s\'additionnent pas : ils se mélangent et se masquent l\'un l\'autre.',
+        'Nous partons de l\'élève et de ce qui le gêne, pas des étiquettes : cherchons « par situation » (surcharge, crise, ne démarre pas…).',
+        'Les fiches par profil servent à comprendre ; les fiches par situation servent à agir.',
+        'Le « dosage » change d\'un élève à l\'autre et d\'un jour à l\'autre : seule l\'observation le donne.'
+      ]],
+      ['Partir de l\'élève', [
+        '1. Observer : quand ça va bien, quand ça coince (cours, heure, bruit, fatigue, après le repas…).',
+        '2. Noter les faits sur la grille d\'observation (PDF), sans interpréter.',
+        '3. Repérer 2 ou 3 besoins principaux (ex. : prévisibilité, bouger, être stimulé).',
+        '4. Choisir UN outil à la fois, le tester 1 à 2 semaines, noter l\'effet.',
+        '5. Garder ce qui marche, arrêter ce qui ne marche pas, puis tester le suivant.',
+        '6. Demander à l\'élève ce qui l\'aide : il est souvent le meilleur expert.'
+      ]],
+      ['Quand les conseils se contredisent', [
+        'TDAH (nouveauté, mouvement) et TSA (prévisibilité, calme) : un cadre stable et annoncé, avec de la variété À L\'INTÉRIEUR, et des pauses de mouvement prévues à l\'avance.',
+        'HPI (besoin de défi) et TDAH (difficulté à démarrer) : tâche stimulante, mais découpée en étapes courtes.',
+        'TSA (peu de stimulations) et TDAH (fidget) : objet de manipulation silencieux sous la table, seulement s\'il aide (on teste).',
+        'Quand on hésite : la sécurité et l\'apaisement d\'abord, les apprentissages ensuite.'
+      ]],
+      ['Le masquage (surtout HPI et TSA)', [
+        'L\'élève peut « faire comme si tout allait bien » : il copie les autres, se retient, sourit. C\'est épuisant.',
+        'Signes : il tient en classe puis explose ou s\'effondre après (à la maison, en fin de journée, le vendredi).',
+        'Lui offrir des moments où il n\'a pas besoin de masquer : pause au calme, lieu refuge, adulte de confiance.',
+        'Ne pas juger qu\'il « va bien » parce qu\'il est calme et a de bonnes notes.'
+      ]],
+      ['Traitement : ce que nous observons', [
+        'Un traitement peut changer le comportement (par ex. plus d\'attention, mais plus de rigidité, de fatigue ou d\'anxiété, perte d\'appétit, selon l\'heure de la prise).',
+        'Notre rôle : observer et noter les faits, avec l\'heure (ex. « 14h, se fige, mains sur les oreilles »).',
+        'Transmettre à la coordinatrice, qui en parle aux parents et en ESS.',
+        'Jamais de conseil ni d\'avis médical, jamais de changement de prise : c\'est le médecin qui décide.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Choisir un seul trouble « principal » et ignorer les autres.',
+        'Appliquer en même temps tous les conseils de toutes les fiches.',
+        'Changer plusieurs outils à la fois (on ne sait plus ce qui marche).',
+        'Penser qu\'il va bien parce qu\'il masque.',
+        'Donner un avis sur le traitement à l\'élève ou à la famille.',
+        'Les « À ne surtout pas faire » de chaque profil s\'additionnent : on les respecte tous.'
+      ]]
+    ], pdf: ['observation', 'emotions'] },
+
     { id: 'crise', ic: '♡', titre: 'Stress et crise : se détendre', court: 'exercices rapides, en classe ou dehors', s: [
       ['Comprendre', [
         'Sous stress, le cerveau passe en mode « alarme » : l\'élève ne peut plus réfléchir ni écouter de longues phrases.',
@@ -601,7 +644,256 @@ window.OUTILS_DEFAUT = {
         'Punir un tic (même vocal ou grossier : la coprolalie est involontaire).',
         'Faire remarquer le tic devant la classe.'
       ]]
-    ], pdf: ['pause', 'destress'] }
+    ], pdf: ['pause', 'destress'] },
+    { id: 's-sens', type: 'situation', ic: '🔊', titre: 'Surcharge sensorielle', court: 'trop de bruit, de lumière, de monde', s: [
+      ['Tout de suite', [
+        'Réduire : baisser le bruit, s\'éloigner de la source, moins de mots.',
+        'Proposer casque ou bouchons s\'ils lui conviennent.',
+        'Proposer une sortie vers un lieu calme si elle est prévue.',
+        'Signes : mains sur les oreilles, yeux plissés, agitation ou repli soudain.'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Repérer les moments à risque (cantine, intercours, travaux de groupe, salle d\'arts, gymnase).',
+        'Place loin des portes, fenêtres, ventilation.',
+        'Sortir un peu avant ou après la foule (si accord).',
+        'Garder le casque toujours à portée.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Dire « ce n\'est pas si fort ».',
+        'Toucher l\'élève pour le calmer.',
+        'Le forcer à rester dans le bruit « pour s\'habituer ».'
+      ]],
+      ['Voir aussi', [
+        'Fiche Autisme (TSA) › Stress, crise.',
+        'Fiche Stress et crise : se détendre.'
+      ]]
+    ], pdf: [] },
+    { id: 's-crise', type: 'situation', ic: '⚡', titre: 'Crise, colère, explosion', court: 'meltdown, débordement', s: [
+      ['Tout de suite', [
+        'Sécurité d\'abord : l\'élève et les autres.',
+        'Peu de mots, voix basse et calme, pas de négociation.',
+        'Réduire le public et le bruit ; proposer la sortie prévue.',
+        'Rester présente à distance, sans toucher sans accord.'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Attendre le retour au calme (souvent plus de 20 minutes).',
+        'Plus tard, à froid : chercher ensemble le déclencheur.',
+        'Noter sur la grille d\'observation ; prévenir la coordinatrice.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Crier, menacer, faire la morale pendant la crise.',
+        'Exiger des excuses tout de suite.',
+        'Faire de la crise un spectacle (classe qui regarde, téléphones).'
+      ]],
+      ['Voir aussi', [
+        'Fiche Stress et crise : se détendre › Crise : que faire.',
+        'Fiche Les bases pour tous.'
+      ]]
+    ], pdf: [] },
+    { id: 's-fige', type: 'situation', ic: '❄', titre: 'Il se fige, ne répond plus', court: 'shutdown, repli', s: [
+      ['Tout de suite', [
+        'Ne pas insister ni multiplier les questions.',
+        'Lui laisser du temps et de l\'espace.',
+        'Proposer une carte (pause, aide) ou un choix simple oui/non.'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Repérer ce qui précède (surcharge, consigne floue, fatigue).',
+        'Prévoir un moyen de communiquer sans parler (cartes d\'expression).',
+        'Alléger la suite de la journée si possible.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Croire qu\'il fait exprès ou qu\'il boude.',
+        'Le secouer, le presser, hausser le ton.'
+      ]],
+      ['Voir aussi', [
+        'Fiche Autisme (TSA).',
+        'Fiche Élève non-verbal ou peu verbal.'
+      ]]
+    ], pdf: [] },
+    { id: 's-eval', type: 'situation', ic: '✎', titre: 'Stress avant ou pendant une évaluation', court: 'peur, blocage, panique', s: [
+      ['Tout de suite', [
+        'Respiration du carré ou souffle long, avec lui, discrètement.',
+        'Lire la consigne avec lui, commencer par une question facile.',
+        'Rappeler les aménagements (tiers-temps, salle, lecteur) s\'ils sont prévus.',
+        'Sortie de quelques minutes si elle est prévue.'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Prévenir tôt de la date et du format ; montrer un sujet type.',
+        'Arriver un peu avant, voir la salle et sa place.',
+        'Valoriser l\'effort, pas seulement la note.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Dire « ce n\'est qu\'un contrôle ».',
+        'Le laisser seul face au blocage sans rien proposer.'
+      ]],
+      ['Voir aussi', [
+        'Fiche Anxiété et phobie scolaire.',
+        'Fiche Stress et crise : se détendre.'
+      ]]
+    ], pdf: [] },
+    { id: 's-demarre', type: 'situation', ic: '▶', titre: 'Ne se met pas au travail', court: 'démarrage, procrastination', s: [
+      ['Tout de suite', [
+        'Découper : « D\'abord tu écris juste la date et le titre. »',
+        'S\'asseoir à côté le temps de lancer (présence qui aide à démarrer).',
+        'Donner un temps court et visible (timer : 5 minutes).'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Liste d\'étapes à cocher.',
+        'Commencer par ce qui l\'intéresse ou ce qu\'il réussit.',
+        'Tableau D\'abord / Ensuite.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Dire « dépêche-toi » ou « tu le fais exprès ».',
+        'Lui donner toute la tâche d\'un bloc.'
+      ]],
+      ['Voir aussi', [
+        'Fiche TDAH.',
+        'Fiche Élève à profils multiples.'
+      ]]
+    ], pdf: [] },
+    { id: 's-agite', type: 'situation', ic: '≈', titre: 'S\'agite, ne tient pas en place', court: 'besoin de bouger', s: [
+      ['Tout de suite', [
+        'Proposer une pause de mouvement utile : distribuer, aller chercher un document, effacer le tableau.',
+        'Objet de manipulation silencieux ou élastique de chaise, s\'il l\'aide.'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Prévoir des pauses de mouvement à heures fixes, annoncées.',
+        'Récréation et sport : ne jamais les supprimer.',
+        'Observer si l\'agitation augmente à certaines heures (fatigue, traitement, faim).'
+      ]],
+      ['À ne surtout pas faire', [
+        'Le punir pour bouger s\'il ne gêne personne.',
+        'Donner un fidget à tous « parce que ça calme ».'
+      ]],
+      ['Voir aussi', [
+        'Fiche TDAH.',
+        'PDF Fidgets : pour qui, pour qui pas.'
+      ]]
+    ], pdf: [] },
+    { id: 's-decroche', type: 'situation', ic: '◌', titre: 'Décroche, rêvasse, perd le fil', court: 'attention qui s\'en va', s: [
+      ['Tout de suite', [
+        'Le ramener discrètement : geste convenu, nom à voix basse, doigt sur la ligne.',
+        'Reformuler la dernière consigne en une phrase.'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Consignes écrites et courtes ; repères visuels de l\'étape en cours.',
+        'Alterner écoute courte et action.',
+        'Vérifier la fatigue, le bruit, la faim.'
+      ]],
+      ['À ne surtout pas faire', [
+        'L\'interpeller devant toute la classe.',
+        'Penser qu\'il s\'en fiche.'
+      ]],
+      ['Voir aussi', [
+        'Fiche TDAH.',
+        'Fiche Haut potentiel (HPI).'
+      ]]
+    ], pdf: [] },
+    { id: 's-consigne', type: 'situation', ic: '?', titre: 'Ne comprend pas la consigne', court: 'consignes longues, implicites', s: [
+      ['Tout de suite', [
+        'Une consigne à la fois, en phrases courtes.',
+        'Surligner le verbe d\'action et les mots clés.',
+        'Lui faire reformuler ou montrer ce qu\'il va faire.'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Donner un exemple fait devant lui.',
+        'Lexique illustré des mots difficiles.',
+        'Écrire la consigne si elle est orale.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Répéter exactement la même phrase plus fort.',
+        'Faire le travail à sa place.'
+      ]],
+      ['Voir aussi', [
+        'Fiche Dysphasie (TDL).',
+        'Fiche Dyslexie et dysorthographie.'
+      ]]
+    ], pdf: [] },
+    { id: 's-refus', type: 'situation', ic: '✋', titre: 'Refuse, s\'oppose', court: 'dit non, ne veut pas', s: [
+      ['Tout de suite', [
+        'Rester calme, ne pas entrer dans un bras de fer.',
+        'Proposer un choix entre deux options acceptables.',
+        'Laisser une porte de sortie (« Tu commences par l\'exercice 1 ou 2 ? »).'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Chercher la cause : peur d\'échouer, surcharge, incompréhension, fatigue.',
+        'Prévenir des tâches difficiles et valoriser chaque début.',
+        'Noter sur la grille d\'observation.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Menacer ou punir devant les autres.',
+        'Prendre le refus pour une attaque personnelle.'
+      ]],
+      ['Voir aussi', [
+        'Fiche Les bases pour tous.',
+        'Fiche Anxiété et phobie scolaire.'
+      ]]
+    ], pdf: [] },
+    { id: 's-fatigue', type: 'situation', ic: '☾', titre: 'Fatigue, épuisement', court: 'après avoir « tenu » toute la journée', s: [
+      ['Tout de suite', [
+        'Proposer une pause au calme, boire, manger si autorisé.',
+        'Alléger : garder l\'essentiel de la tâche.'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Observer les moments de fatigue (après-midi, fin de semaine, après un traitement).',
+        'Penser au masquage : l\'élève qui tient tout le jour peut s\'effondrer après.',
+        'Transmettre à la coordinatrice si ça dure.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Dire « tu ne fais pas d\'effort ».',
+        'Ajouter du travail pour « rattraper ».'
+      ]],
+      ['Voir aussi', [
+        'Fiche Élève à profils multiples › Le masquage.',
+        'Fiche Épilepsie et maladies chroniques.'
+      ]]
+    ], pdf: [] },
+    { id: 's-changement', type: 'situation', ic: '↻', titre: 'Changement imprévu', court: 'prof absent, salle changée, sortie', s: [
+      ['Tout de suite', [
+        'Annoncer le changement dès que possible, calmement, avec le nouveau plan.',
+        'Montrer (plan, emploi du temps visuel corrigé).'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Préparer à l\'avance une carte « changement » : ce qui change, ce qui reste pareil.',
+        'Garder des repères fixes (place, matériel, adulte).'
+      ]],
+      ['À ne surtout pas faire', [
+        'Le prévenir à la dernière seconde sans explication.',
+        'Dire « ce n\'est pas grave, c\'est pareil ».'
+      ]],
+      ['Voir aussi', [
+        'Fiche Autisme (TSA).',
+        'PDF D\'abord / Ensuite.'
+      ]]
+    ], pdf: [] },
+    { id: 's-isole', type: 'situation', ic: '☁', titre: 'Isolé, moqué, conflits', court: 'relations avec les autres', s: [
+      ['Tout de suite', [
+        'Intervenir face aux moqueries, protéger l\'élève.',
+        'Prévenir la CPE et la coordinatrice en cas de harcèlement.'
+      ]],
+      ['Ensuite et pour prévenir', [
+        'Proposer des activités structurées autour d\'un intérêt commun.',
+        'Avec son accord, expliquer à quelques camarades comment l\'aider.',
+        'Lieu et adulte refuges connus.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Forcer l\'élève à « aller vers les autres ».',
+        'Parler de son trouble à la classe sans son accord.'
+      ]],
+      ['Voir aussi', [
+        'Fiche Les bases pour tous.',
+        'Fiche Tics et syndrome de Gilles de la Tourette.'
+      ]]
+    ], pdf: [] }
+  ],
+  // 09/12 (Hanan) : idées de choses à observer, valables pour tout profil, SANS diagnostic (notes de « Mon agenda » et grille à imprimer)
+  observer: [
+    ['Moments et lieux', ['À quelle heure, dans quel cours, avec quel prof ça va bien ? Ça coince ?', 'Début ou fin de journée, après la récré, après le repas, le vendredi ?', 'Salle bruyante, lumineuse, changement de salle, remplaçant ?']],
+    ['Corps et sensations', ['Se bouche les oreilles, plisse les yeux, se lève, se balance, tape du pied ?', 'Semble fatigué, a faim, soif, chaud, froid ?', 'Recherche le mouvement, le contact, ou au contraire les évite ?']],
+    ['Travail et attention', ['Combien de temps avant de démarrer ? Combien de temps tient-il sur une tâche ?', 'Comprend-il la consigne orale ? Écrite ? Avec un exemple ?', 'Ce qui l\'aide à reprendre : geste, timer, présence à côté, découpage ?']],
+    ['Émotions', ['Signes avant une crise : rougeur, voix qui monte, repli, mains qui bougent ?', 'Ce qui l\'apaise : pause, eau, bouger, casque, parler, rester seul ?', 'Combien de temps pour revenir au calme ?']],
+    ['Communication et relations', ['Comment demande-t-il de l\'aide (ou pas) ? Par mots, gestes, cartes ?', 'Avec qui est-il à l\'aise ? Seul, en binôme, en groupe ?', 'Moqueries, conflits, isolement à la récré ou à la cantine ?']],
+    ['Ce que nous essayons', ['Un seul outil à la fois, pendant 1 à 2 semaines.', 'Effet : mieux (+), pareil (=), moins bien (−).', 'Ce que l\'élève en dit lui-même.']]
   ],
   // PDF à imprimer (fichiers dans outils/ sur le site, contenu général)
   pdf: {
@@ -610,6 +902,7 @@ window.OUTILS_DEFAUT = {
     pause: { titre: 'Carte pause', fichier: 'outils/carte-pause.pdf' },
     destress: { titre: 'Exercices pour se détendre', fichier: 'outils/exercices-destress.pdf' },
     dabord: { titre: 'D\'abord / Ensuite', fichier: 'outils/dabord-ensuite.pdf' },
-    fidgets: { titre: 'Fidgets : pour qui, pour qui pas', fichier: 'outils/fidgets.pdf' }
+    fidgets: { titre: 'Fidgets : pour qui, pour qui pas', fichier: 'outils/fidgets.pdf' },
+    observation: { titre: 'Grille d\'observation', fichier: 'outils/grille-observation.pdf' }
   }
 };
