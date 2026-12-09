@@ -270,6 +270,7 @@ function menu() {
   const apres = nav.querySelector('a[href="#/fiches"]') || nav.querySelector('a[href="#/evals"]');
   const a = document.createElement('a'); a.href = '#/examens'; a.innerHTML = `<span class="ico">${PICTO}</span><span class="lib">Examens <span class="pill warn" id="nav-examens" style="display:none"></span></span>`;
   if (apres) apres.insertAdjacentElement('afterend', a); else nav.appendChild(a);
+  if (window.ordonnerMenu) window.ordonnerMenu();
   pastille();
 }
 // pastille : nombre d'examens dont les AESH sont à valider (ou à revalider)
