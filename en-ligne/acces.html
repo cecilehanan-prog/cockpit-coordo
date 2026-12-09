@@ -27,6 +27,9 @@ button{font:inherit;cursor:pointer}
 .touche .ti{width:44px;height:44px;border-radius:12px;background:var(--t);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}.touche b{font-size:18px;line-height:1.2}.touche small{color:var(--gris);font-size:13.5px}
 .evol{margin:18px 4px 12px;padding:12px 14px;border-radius:12px;background:var(--carte);border:1px dashed var(--ligne);font-size:14.5px;color:var(--gris);text-align:center}
 .lien{background:none;border:0;color:var(--lien);padding:8px 0;font-size:15px;font-weight:600}
+/* 09/12 (Hanan) : couleurs pastel, comme l'appli des collègues */
+.touche{background:color-mix(in srgb,var(--t) 16%,var(--carte));border-color:color-mix(in srgb,var(--t) 30%,var(--carte));border-top:5px solid color-mix(in srgb,var(--t) 55%,var(--carte))}
+.touche .ti{background:color-mix(in srgb,var(--t) 32%,var(--carte));color:var(--texte)}
 </style></head><body><header id="h">Équipe AESH</header><main id="m"><div class="carte gris">Chargement…</div></main>
 <script src="js/sync-config.js"></script>
 <script>
@@ -85,7 +88,9 @@ function accueil() {
       <a class="touche" style="--t:#2E8B57" href="${lienE('rempl')}"><span class="ti">⇄</span><b>Remplacements</b><small>créneaux de collègues absentes</small></a>
       <a class="touche" style="--t:#C85A12" href="${lienE('rf')}"><span class="ti">✚</span><b>Renforts</b><small>classes qui ont besoin d'aide</small></a>
       <a class="touche" style="--t:#7B4FC0" href="${lienE('ds')}"><span class="ti">✎</span><b>Demandes des profs</b><small>DS, évaluations</small></a>
-      <a class="touche" style="--t:#2F6FB3" href="fiches.html#e=${encodeURIComponent(ESP)}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a></div>
+      <a class="touche" style="--t:#2F6FB3" href="fiches.html#e=${encodeURIComponent(ESP)}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a>
+      <a class="touche" style="--t:#B0306A" href="${lienE('ag')}"><span class="ti">▦</span><b>Mon agenda</b><small>ESS, conseils, dates, mes notes</small></a>
+      <a class="touche" style="--t:#F2A93B" href="${lienE('out')}"><span class="ti">✿</span><b>Fiches outils</b><small>pour accompagner nos élèves</small></a></div>
     <p class="evol">🌱 Notre application grandit avec nous : de nouvelles rubriques et des améliorations arrivent régulièrement, au fil de nos besoins et de nos idées.</p>
     <p class="gris" style="text-align:center">Ce n'est pas toi, ${esc(m.n)}&nbsp;? <button class="lien" id="chg">Changer de nom</button><br><button class="lien" id="out">Oublier le code sur ce téléphone</button></p>`;
   document.getElementById('chg').onclick = () => { garder(K_MOI, ''); choisirNom(); };
