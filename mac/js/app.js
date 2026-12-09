@@ -228,6 +228,7 @@ window.editEss = id => { const e = eleve(id); if (!e) return;
     <label class="f">Salle<input type="text" name="essSalle" value="${esc(e.essSalle || '')}" placeholder="ex. B312"></label></div>
     <label class="f" style="margin-top:8px">Situation si pas de date<select name="essNote">${['date à fixer', 'à fixer', 'en attente', 'démission'].map(o => `<option ${(e.essNote || 'date à fixer') === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
     <p class="small muted" style="margin:8px 0 0">Laisse la date vide si elle n'est pas encore connue : la ligne reste en orangé dans « Date à fixer ». « Démission » retire l'élève du tableau.</p>
+    <p class="small" style="margin:8px 0 0;padding:6px 10px;border-radius:8px;background:#FBEAF1;color:#7A1F4B">📅 Le changement arrive tout seul dans « Mon agenda » de l'AESH (ou des AESH) de cet élève, et seulement chez elles (2 minutes environ, cockpit ouvert).</p>
     ${e.essDate ? `<button type="button" class="btn sm ghost" style="margin-top:8px" onclick="document.querySelector('#mform [name=essDate]').value='';document.querySelector('#mform [name=essHeure]').value=''">Effacer la date et l'heure</button>` : ''}`,
     f => { const v = { essDate: f.essDate || '', essHeure: f.essHeure || '', essSalle: (f.essSalle || '').trim(), essNote: f.essDate ? '' : f.essNote };
       if (v.essHeure && !v.essDate) { alert("Indique la date de l'ESS avec l'heure (ou efface l'heure)."); return false; }
@@ -433,7 +434,8 @@ window.editConseil = id => { const c0 = (S.conseils || []).find(x => x.id === id
     <label class="f">Classe<input type="text" name="classe" value="${esc(c.classe)}" placeholder="ex. TSTMG2" required></label>
     <label class="f">Précision<input type="text" name="precision" value="${esc(c.precision || '')}" placeholder="ex. Mme Deroire"></label>
     <label class="f">Présidé par<input type="text" name="preside" value="${esc(c.preside || '')}" placeholder="ex. F. MARTIN"></label></div>
-    <label class="f" style="margin-top:8px">Période<input type="text" name="periode" value="${esc(c.periode || '')}" placeholder="ex. 1er trimestre 2026-2027"></label>`,
+    <label class="f" style="margin-top:8px">Période<input type="text" name="periode" value="${esc(c.periode || '')}" placeholder="ex. 1er trimestre 2026-2027"></label>
+    <p class="small" style="margin:8px 0 0;padding:6px 10px;border-radius:8px;background:#FBEAF1;color:#7A1F4B">📅 Le changement arrive tout seul dans « Mon agenda » des AESH qui suivent un élève de cette classe (2 minutes environ, cockpit ouvert).</p>`,
     f => { if (!f.date || !(f.classe || '').trim()) { alert('Indique au moins la date et la classe.'); return false; }
       const v = { date: f.date, heure: f.heure || '', classe: f.classe.trim(), precision: (f.precision || '').trim(), salle: (f.salle || '').trim(), preside: (f.preside || '').trim(), periode: (f.periode || '').trim() };
       if (c0) { Object.assign(c0, v, { manuel: true }); commit('ess', `Conseil de classe ${ccLib(c0)} modifié (${frDate(v.date)} ${heureTxt(v.heure)}, salle ${v.salle || '—'})`); }
@@ -447,7 +449,8 @@ window.editDateEtab = id => { const d0 = (S.datesEtab || []).find(x => x.id === 
     <label class="f">Titre<input type="text" name="titre" value="${esc(d.titre)}" placeholder="ex. Téléthon" required></label>
     <label class="f">Heure de début<input type="time" name="heure" step="300" value="${esc(d.heure || '')}"></label>
     <label class="f">Heure de fin<input type="time" name="heureFin" step="300" value="${esc(d.heureFin || '')}"></label></div>
-    <label class="f" style="margin-top:8px">Précisions<textarea name="detail" rows="3" placeholder="lieu, public, à savoir…">${esc(d.detail || '')}</textarea></label>`,
+    <label class="f" style="margin-top:8px">Précisions<textarea name="detail" rows="3" placeholder="lieu, public, à savoir…">${esc(d.detail || '')}</textarea></label>
+    <p class="small" style="margin:8px 0 0;padding:6px 10px;border-radius:8px;background:#FBEAF1;color:#7A1F4B">📅 Cette date arrive toute seule dans « Mon agenda » de toutes les AESH (2 minutes environ, cockpit ouvert).</p>`,
     f => { if (!f.date || !(f.titre || '').trim()) { alert('Indique au moins la date et le titre.'); return false; }
       if (f.fin && f.fin < f.date) { alert('La date de fin est avant la date de début.'); return false; }
       const v = { date: f.date, fin: f.fin && f.fin > f.date ? f.fin : '', heure: f.heure || '', heureFin: f.heureFin || '', titre: f.titre.trim(), detail: (f.detail || '').trim() };

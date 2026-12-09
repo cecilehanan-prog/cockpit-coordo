@@ -42,6 +42,9 @@ h2 .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-righ
 .tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:650;color:#fff;background:var(--bord)}
 .ligne2{margin-top:6px;font-size:15px}.qui{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;font-size:13px;color:var(--gris)}.qui span{background:var(--fond);border-radius:999px;padding:2px 9px;color:var(--texte);font-weight:600}
 .carte button{width:100%}.carte.renfort button:not(.second){background:#C85A12}.carte.rempl button:not(.second){background:#24744A}
+.form-ag label{display:block;font-weight:650;margin:10px 0 4px}.form-ag input,.form-ag textarea{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--ligne);border-radius:10px;background:var(--carte);color:var(--texte)}.form-ag .deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form-ag .deux>div{min-width:0}.form-ag input{min-width:0;-webkit-appearance:none;appearance:none}
+.carte.note-moi{background:#FFF8D6;border-color:#E8D27A;--bord:#C9A227}@media (prefers-color-scheme:dark){.carte.note-moi{background:#3A3315;border-color:#6B5B1E}}.btns{display:flex;gap:8px}.btns button{flex:1}
+.ag-t{font-weight:700;font-size:17px;margin-top:6px}.ag-l{font-size:15px;margin-top:2px}.carte.ag{--bord:var(--ag)}.tag.ag{background:var(--ag)}
 .fiche{display:inline-block;margin-top:6px;color:var(--bleu);font-weight:600;text-decoration:none}@media (prefers-color-scheme:dark){.fiche{color:#7FB2CF}}
 </style></head><body><header id="h">Équipe AESH</header><main id="m"><div class="carte gris">Chargement…</div></main>
 <script src="js/sync-config.js"></script>
@@ -151,10 +154,14 @@ function afficher() {
       <a class="touche" style="--t:#2E8B57" href="${lienNav({ v: 'rempl' })}"><span class="ti">⇄</span><b>Remplacements</b><small>${[nC ? nC + ' à prendre' : '', C.some(aMoiC) ? '✓ ' + C.filter(aMoiC).length + ' pour toi' : ''].filter(Boolean).join(' · ') || 'rien à prendre'}</small>${nC ? `<span class="nb">${nC}</span>` : ''}</a>
       <a class="touche" style="--t:#C85A12" href="${lienNav({ v: 'rf' })}"><span class="ti">✚</span><b>Renforts</b><small>${[nG ? nG + ' place' + (nG > 1 ? 's' : '') + ' libre' + (nG > 1 ? 's' : '') : '', G.some(aMoiG) ? '✓ ' + G.filter(aMoiG).length + ' pour toi' : ''].filter(Boolean).join(' · ') || 'rien en ce moment'}</small>${nG ? `<span class="nb">${nG}</span>` : ''}</a>
       <a class="touche" style="--t:#7B4FC0" href="${lienNav({ v: 'ds' })}"><span class="ti">✎</span><b>Demandes des profs</b><small>DS, évaluations${nD ? ' · ' + nD : ''}</small>${nD ? `<span class="nb">${nD}</span>` : ''}</a>
-      <a class="touche" style="--t:#2F6FB3" href="fiches.html#e=${encodeURIComponent(E)}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a></div>
+      <a class="touche" style="--t:#2F6FB3" href="fiches.html#e=${encodeURIComponent(E)}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a>
+      <a class="touche" style="--t:${AG}" href="${lienNav({ v: 'ag' })}"><span class="ti">▦</span><b>Mon agenda</b><small>${agProchain()}</small>${agSemaine().length ? `<span class="nb">${agSemaine().length}</span>` : ''}</a>
+      <a class="touche" style="--t:${OUT}" href="${lienNav({ v: 'out' })}"><span class="ti">✿</span><b>Fiches outils</b><small>pour accompagner nos élèves · bientôt</small></a></div>
       <p class="evol">🌱 Notre application grandit avec nous : de nouvelles rubriques et des améliorations arrivent régulièrement, au fil de nos besoins et de nos idées.</p>${maj}`;
     return;
   }
+  if (V === 'ag') { pageAgenda(h, N); return; }
+  if (V === 'out') { pageOutils(h, N); return; }
   if (V === 'ds') { h.textContent = 'Demandes des profs'; M.innerHTML = `${retour({ v: '' })}${D.length ? D.map(carteD).join('') : '<div class="carte vide">Aucune demande pour toi en ce moment.</div>'}${maj}`; return; }
   const RF = V === 'rf', coul = RF ? '#C85A12' : '#2E8B57';
   h.textContent = RF ? 'Renforts' : 'Remplacements';
@@ -173,6 +180,129 @@ function afficher() {
       : `<span class="cg-d" style="--c:${COUL_J[d.getDay()]}">${JOURS[d.getDay()].slice(0, 3)}. ${c0.date.slice(8, 10)}/${c0.date.slice(5, 7)}</span><span class="cg-t">${hh(c0.debut)}</span><span class="cg-s">jusqu'à ${hh(c0.fin)}${cls.length ? ' · ' + cls.map(esc).join(', ') : ''}</span>`;
     return `<a class="cg ${n ? '' : 'complet'}" style="--t:${coulCase(g)}" href="${lienNav({ s: g.k })}">${haut}${abs.length ? `<span class="cg-abs">${abs.map(pastAbs).join('')}</span>` : ''}<span class="cg-n">${n ? n + ' place' + (n > 1 ? 's' : '') : 'complet'}</span>${m ? '<span class="cg-moi">✓ toi</span>' : ''}</a>`; };
   M.innerHTML = `${retour({ v: '', t: '', s: '' })}${bascule}${intro}${P.length ? `<div class="cases">${P.map(caseG).join('')}</div>` : `<div class="carte vide">${RF ? 'Aucun renfort demandé pour le moment.' : 'Aucun créneau à prendre pour le moment.'}</div>`}${maj}`;
+}
+
+/* ====== 09/12 (Hanan) : AGENDA. Dates de la cité pour toute l'équipe ; ESS et conseils de classe : seulement ceux de NOS élèves.
+   Le cockpit publie numéro de fiche + classe (jamais de nom en clair) ; le prénom s'affiche si ce téléphone connaît le code d'équipe (page Fiches élèves). ====== */
+const AG = '#B0306A', AG_T = { ess: '#B0306A', cc: '#7A1F4B', de: '#D25C86', sem: '#93285A', moi: '#A0527F' };
+// 09/12 (Hanan) : chaque collègue a ses notes et ses propres dates. Elles restent SUR SON TÉLÉPHONE (rien en ligne) ; les dates de la coordinatrice ne se modifient pas ici.
+const K_MES = 'equipe-aesh-agenda-' + CLE;
+let MES = []; try { MES = JSON.parse(localStorage.getItem(K_MES)) || []; } catch (e) {}
+const garderMes = () => { try { localStorage.setItem(K_MES, JSON.stringify(MES)); } catch (e) { alert("Ce téléphone n'a pas pu garder la note (mode privé ?)."); } };
+const MOIS_L = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const aujIso = () => maintenant().slice(0, 10);
+const plusJours = (iso, n) => { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+let PRN = {}; // numéro de fiche → { prenom, ini } (déchiffré sur le téléphone)
+async function prenomsFiches() {
+  let code = ''; try { code = localStorage.getItem('fiches-code-equipe') || ''; } catch (e) {} if (!code || !window.crypto || !crypto.subtle) return;
+  try {
+    const unb = x => Uint8Array.from(atob(x), c => c.charCodeAt(0)), h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fiches-cockpit:' + code.trim().toLowerCase())));
+    const id = 'f' + Array.from(h.slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+    let bloc = ''; try { bloc = localStorage.getItem('fiches-bloc-' + id) || ''; } catch (e) {}
+    if (!bloc) { const c = window.COCKPIT_FIREBASE, r = await fetch('https://firestore.googleapis.com/v1/projects/' + c.projectId + '/databases/(default)/documents/enligne/' + encodeURIComponent(E) + '/membres/' + id + '?key=' + c.apiKey, { cache: 'no-store' }); if (!r.ok) return; bloc = (((await r.json()).fields || {}).fiches || {}).stringValue || ''; if (!bloc) return; }
+    const [sel, iv, ct] = bloc.split('.').map(unb), base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+    const cle = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sel, iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const D = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, cle, ct)));
+    PRN = {}; Object.entries(D.fiches || {}).forEach(([n, f]) => { if (f && f.prenom) PRN[n] = { prenom: f.prenom, ini: f.ini || '' }; }); afficher();
+  } catch (e) {}
+}
+// tous les évènements de l'agenda, du plus proche au plus lointain
+function agTous() {
+  const A = (moi && moi.agenda) || {}, auj = aujIso(), L = [];
+  (A.ess || []).forEach(x => { if (x.date >= auj) L.push({ k: 'ess', date: x.date, heure: x.heure, x }); });
+  (A.conseils || []).forEach(x => { if (x.date >= auj) L.push({ k: 'cc', date: x.date, heure: x.heure, x }); });
+  (A.dates || []).forEach(x => { if ((x.fin || x.date) >= auj) L.push({ k: 'de', date: x.date < auj ? auj : x.date, heure: x.heure, x }); });
+  MES.forEach(x => { if (x.date && x.date >= auj) L.push({ k: 'moi', date: x.date, heure: x.heure, x }); });
+  return L.sort((a, b) => (a.date + (a.heure || '')).localeCompare(b.date + (b.heure || '')));
+}
+const agSemaine = () => { const f = plusJours(aujIso(), 7); return agTous().filter(o => o.date <= f); };
+const agNom = o => ({ ess: 'ESS', cc: 'Conseil de classe', de: 'Cité', moi: 'Ma date' })[o.k];
+const agLib = o => o.k === 'moi' ? o.x.texte : o.k === 'ess' ? 'ESS ' + (PRN[o.x.eleve] ? PRN[o.x.eleve].prenom : o.x.classe) : o.k === 'cc' ? 'conseil ' + o.x.classe : o.x.titre;
+function agProchain() { const o = agTous()[0]; if (!o) return 'nos dates à retenir'; const d = new Date(o.date + 'T12:00'); return `prochain : ${JOURS[d.getDay()].slice(0, 3).toLowerCase()}. ${o.date.slice(8, 10)}/${o.date.slice(5, 7)} · ${esc(agLib(o).length > 34 ? agLib(o).slice(0, 33) + '…' : agLib(o))}`; }
+function carteAg(o) {
+  const x = o.x, d = new Date(x.date + 'T12:00'), cal = (iso, mot) => { const d = new Date(iso + 'T12:00'); return `<span class="cal" style="--c:${COUL_J[d.getDay()]}"><span class="cj">${mot || JOURS[d.getDay()].slice(0, 3)}</span><span class="cd">${d.getDate()}</span><span class="cm">${MOIS[d.getMonth()]}</span></span>`; };
+  const heure = x.heure ? hh(x.heure) + (x.heureFin ? ' – ' + hh(x.heureFin) : '') : '';
+  const fin = o.k === 'de' && x.fin ? `<span class="gris" style="align-self:center">→</span>${cal(x.fin)}` : '';
+  const haut = `<div class="tete">${cal(x.date)}${fin}<span class="jt">${heure ? `<span class="hr">${heure}</span>` : ''}<small>${jour(x.date)}${x.fin ? ' au ' + jour(x.fin).toLowerCase() : ''}</small></span><span class="tag ag" style="--ag:${AG_T[o.k]}">${agNom(o)}</span></div>`;
+  let corps = '';
+  if (o.k === 'ess') { const p = PRN[x.eleve];
+    corps = `<div class="ag-t">ESS de ${p ? esc(p.prenom + ' ' + p.ini) : x.eleve ? 'l\'élève n° ' + esc(x.eleve) : 'notre élève'} · ${esc(x.classe)}</div><div class="ag-l">${x.heure ? 'à ' + hh(x.heure) : 'heure à confirmer'} · ${x.salle ? 'salle ' + esc(x.salle) : 'salle à confirmer'}</div>${x.fiche ? `<a class="fiche" href="${esc(x.fiche)}" target="_blank" rel="noopener">Voir la fiche de l'élève ›</a>` : ''}`; }
+  else if (o.k === 'cc') corps = `<div class="ag-t">Conseil de classe · ${esc(x.classe)}${x.precision ? ' <span class="gris">(' + esc(x.precision) + ')</span>' : ''}</div><div class="ag-l">${x.heure ? 'à ' + hh(x.heure) : ''}${x.salle ? (x.heure ? ' · ' : '') + 'salle ' + esc(x.salle) : ''}</div>`;
+  else if (o.k === 'moi') corps = `<div class="ag-t" style="white-space:pre-wrap">${esc(x.texte)}</div>${boutonsMes(x)}`;
+  else corps = `<div class="ag-t">${esc(x.titre)}</div>${x.detail ? `<div class="gris">${esc(x.detail)}</div>` : ''}`;
+  return `<div class="carte ag" style="--ag:${AG_T[o.k]}">${haut}${corps}</div>`;
+}
+const boutonsMes = x => `<div class="btns"><button class="second" onclick="location.hash='${lienNav({ v: 'ag', a: 'moi', f: x.id, mo: '' }).slice(1)}'">Modifier</button><button class="second" onclick="mesSupprimer('${x.id}')">Supprimer</button></div>`;
+async function mesSupprimer(id) { if (!(await confirmer('Supprimer cette ' + ((MES.find(x => x.id === id) || {}).date ? 'date' : 'note') + ' ?', 'Supprimer'))) return; MES = MES.filter(x => x.id !== id); garderMes(); afficher(); }
+function mesEnregistrer(id) {
+  const v = k => (document.getElementById('mes-' + k).value || '').trim(), texte = v('texte'), date = v('date'), heure = date ? v('heure') : '';
+  if (!texte) { alert('Écrivons au moins quelques mots.'); return; }
+  const o = { id: id && id !== 'n' ? id : 'm' + Date.now().toString(36), date, heure, texte: texte.slice(0, 2000), le: maintenant() };
+  MES = MES.filter(x => x.id !== o.id).concat(o); garderMes(); location.hash = lienNav({ f: '' }).slice(1);
+}
+function pageAgenda(h, N) {
+  const A = N.get('a') || '', MO = N.get('mo') || '', T = agTous();
+  const listes = { sem: agSemaine(), ess: T.filter(o => o.k === 'ess'), cc: T.filter(o => o.k === 'cc'), de: T.filter(o => o.k === 'de'), moi: MES };
+  const TITRES = { sem: 'Les 7 prochains jours', ess: 'Mes ESS', cc: 'Mes conseils de classe', de: 'Dates de la cité', moi: 'Mes notes et mes dates' };
+  if (A === 'moi') return pageMes(h, N, TITRES.moi);
+  const maj = `<p class="gris" style="text-align:center;margin-top:18px">Mis à jour ${moi.maj ? 'le ' + new Date(moi.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}.</p>`;
+  if (!A) {
+    h.textContent = 'Mon agenda';
+    const sous = { sem: 'ESS, conseils et dates', ess: 'celles de nos élèves', cc: 'les classes de nos élèves', de: 'les dates à retenir', moi: 'rien que sur ce téléphone' }, ic = { sem: '7', ess: '◎', cc: '✦', de: '★', moi: '✍' };
+    M.innerHTML = `${retour({ v: '', a: '', mo: '' })}<p class="gris" style="margin:0 0 10px">Nos dates à retenir. Les ESS et les conseils de classe affichés ici sont ceux de nos élèves, rien que pour nous.</p><div class="touches">${['sem', 'ess', 'cc', 'de', 'moi'].map(k => { const n = listes[k].length, o = k === 'moi' ? null : listes[k][0];
+      if (k === 'moi') return `<a class="touche" style="--t:${AG_T.moi}" href="${lienNav({ a: k })}"><span class="ti">${ic[k]}</span><b>${TITRES[k]}</b><small>${n ? n + ' note' + (n > 1 ? 's' : '') + ' · ' : ''}${sous[k]}</small></a>`;
+      return `<a class="touche" style="--t:${AG_T[k]}" href="${lienNav({ a: k })}"><span class="ti">${ic[k]}</span><b>${TITRES[k]}</b><small>${n ? (o ? 'prochain : ' + o.date.slice(8, 10) + '/' + o.date.slice(5, 7) : '') : 'rien de prévu'} · ${sous[k]}</small>${n ? `<span class="nb">${n}</span>` : ''}</a>`; }).join('')}</div>${PRN && Object.keys(PRN).length ? '' : '<p class="gris" style="margin-top:14px;text-align:center">Pour voir le prénom de nos élèves ici, ouvrons une fois « Fiches élèves » avec le code d\'équipe.</p>'}${maj}`;
+    return;
+  }
+  const L = listes[A] || [], coul = AG_T[A] || AG;
+  h.textContent = TITRES[A] || 'Mon agenda';
+  const vide = { sem: 'Rien de prévu dans les 7 prochains jours.', ess: 'Aucune ESS à venir pour nos élèves.', cc: 'Aucun conseil de classe à venir pour nos classes.', de: 'Aucune date à venir.' }[A] || 'Rien à afficher.';
+  // beaucoup de dates : une case par mois, qui ouvre sa page (jamais de longue liste)
+  if (L.length > 6 && A !== 'sem' && !MO) {
+    const mois = []; L.forEach(o => { const m = o.date.slice(0, 7); let g = mois.find(x => x.m === m); if (!g) mois.push(g = { m, L: [] }); g.L.push(o); });
+    M.innerHTML = `${retour({ a: '', mo: '' })}<div class="cases">${mois.map(g => `<a class="cg" style="--t:${coul}" href="${lienNav({ mo: g.m })}"><span class="cg-d">${g.m.slice(0, 4)}</span><span class="cg-t">${MOIS_L[+g.m.slice(5, 7) - 1]}</span><span class="cg-s">premier : ${g.L[0].date.slice(8, 10)}/${g.L[0].date.slice(5, 7)}</span><span class="cg-n">${g.L.length} date${g.L.length > 1 ? 's' : ''}</span></a>`).join('')}</div>${maj}`;
+    return;
+  }
+  const L2 = MO ? L.filter(o => o.date.slice(0, 7) === MO) : L;
+  M.innerHTML = `${retour(MO ? { mo: '' } : { a: '' })}${MO ? `<div class="titre-sel" style="--t:${coul}"><b>${MOIS_L[+MO.slice(5, 7) - 1]} ${MO.slice(0, 4)}</b></div>` : ''}${L2.length ? L2.map(carteAg).join('') : `<div class="carte vide">${vide}</div>`}${maj}`;
+}
+
+/* 09/12 (Hanan) : FICHES OUTILS pour accompagner nos élèves. Coquille : les catégories sont prêtes, le contenu viendra avec la coordinatrice. */
+const OUT = '#A8790A';
+const OUTILS = [
+  { id: 'lire', ic: '✎', t: 'Lire et écrire', s: 'prise de notes, lecture, copie' },
+  { id: 'att', ic: '◉', t: 'Attention et concentration', s: 'se mettre au travail, tenir' },
+  { id: 'orga', ic: '☷', t: 'Organisation et autonomie', s: 'cartable, agenda, consignes' },
+  { id: 'emo', ic: '♡', t: 'Émotions et comportement', s: 'apaiser, prévenir, réagir' },
+  { id: 'eval', ic: '✓', t: 'Évaluations et examens', s: 'tiers-temps, reformuler, lire' },
+  { id: 'trb', ic: '❖', t: 'Mieux connaître les troubles', s: 'dys, TDAH, TSA…' }
+];
+function pageOutils(h, N) {
+  const C = N.get('c') || '', c = OUTILS.find(x => x.id === C);
+  if (c) { h.textContent = c.t; M.innerHTML = `${retour({ c: '' })}<div class="titre-sel" style="--t:${OUT}"><b>${c.ic} ${esc(c.t)}</b></div><div class="carte vide">🌱 Nos fiches arrivent bientôt dans cette rubrique.</div>`; return; }
+  h.textContent = 'Fiches outils';
+  M.innerHTML = `${retour({ v: '', c: '' })}<p class="gris" style="margin:0 0 10px">Des fiches pratiques pour accompagner nos élèves au quotidien. Nous les construisons ensemble : elles arrivent bientôt.</p>
+    <div class="touches">${OUTILS.map(x => `<a class="touche" style="--t:${OUT};min-height:130px" href="${lienNav({ c: x.id })}"><span class="ti">${x.ic}</span><b>${esc(x.t)}</b><small>${esc(x.s)} · bientôt</small></a>`).join('')}</div>`;
+}
+
+function pageMes(h, N, titre) {
+  const F = N.get('f') || '', auj = aujIso();
+  if (F) { const x = MES.find(m => m.id === F) || { date: '', heure: '', texte: '' };
+    h.textContent = F === 'n' ? 'Nouvelle note' : 'Modifier';
+    M.innerHTML = `${retour({ f: '' })}<div class="carte form-ag"><label for="mes-texte">Ma note</label><textarea id="mes-texte" rows="5" maxlength="2000" placeholder="ex. apporter le cahier de liaison, rendez-vous avec la famille…">${esc(x.texte)}</textarea>
+      <div class="deux"><div><label for="mes-date">Date (facultatif)</label><input id="mes-date" type="date" value="${esc(x.date)}"></div><div><label for="mes-heure">Heure</label><input id="mes-heure" type="time" step="300" value="${esc(x.heure)}"></div></div>
+      <p class="gris" style="margin:8px 0 0">Avec une date, elle s'affiche aussi dans « Les 7 prochains jours ».</p>
+      <button style="width:100%;background:${AG_T.moi}" onclick="mesEnregistrer('${esc(F)}')">Enregistrer</button></div>`;
+    return; }
+  h.textContent = titre;
+  const avecDate = MES.filter(x => x.date).sort((a, b) => (a.date + (a.heure || '')).localeCompare(b.date + (b.heure || ''))), aVenir = avecDate.filter(x => x.date >= auj), passees = avecDate.filter(x => x.date < auj), notes = MES.filter(x => !x.date).sort((a, b) => String(b.le).localeCompare(String(a.le)));
+  const carteNote = x => `<div class="carte note-moi"><div style="white-space:pre-wrap;font-size:16px">${esc(x.texte)}</div>${boutonsMes(x)}</div>`;
+  M.innerHTML = `${retour({ a: '', f: '' })}<p class="gris" style="margin:0 0 10px">🔒 Ces notes et ces dates restent sur ce téléphone : personne d'autre ne les voit, pas même la coordinatrice.</p>
+    <button style="width:100%;margin:0 0 14px;background:${AG_T.moi}" onclick="location.hash='${lienNav({ f: 'n' }).slice(1)}'">＋ Ajouter une note ou une date</button>
+    ${aVenir.length ? `<h2><span class="pt" style="background:${AG_T.moi}"></span>Mes dates</h2>${aVenir.map(x => carteAg({ k: 'moi', date: x.date, heure: x.heure, x })).join('')}` : ''}
+    ${notes.length ? `<h2><span class="pt" style="background:#C9A227"></span>Mes notes</h2>${notes.map(carteNote).join('')}` : ''}
+    ${passees.length ? `<h2>Dates passées</h2>${passees.slice(-5).map(x => carteAg({ k: 'moi', date: x.date, heure: x.heure, x })).join('')}` : ''}
+    ${MES.length ? '' : '<div class="carte vide">Rien pour l\'instant.</div>'}`;
 }
 
 async function agir(type, occId) {
@@ -202,6 +332,6 @@ else {
     moi = s.data(); Object.keys(envoyes).forEach(k => { const d = (moi.demandes || []).find(x => 'd' + x.id === k); if (!d || d.positionne === (envoyes[k] === 'candidat')) delete envoyes[k]; }); garder(); afficher();
   }, () => { M.innerHTML = '<div class="carte"><p class="err">Ce lien ne marche pas.</p><p class="gris">Demande ton lien à la coordinatrice.</p></div>'; });
   R.collection('prises').onSnapshot(q => { prises = {}; q.forEach(d => { prises[d.id] = d.data(); }); afficher(); }, () => {});
-  setInterval(afficher, 60000);
+  setInterval(afficher, 60000); prenomsFiches();
 }
 </script></body></html>
