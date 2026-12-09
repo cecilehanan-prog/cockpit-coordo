@@ -1877,7 +1877,7 @@ function assurerStyleRV() {
 .rv-k .kpi{border-left-width:0;border-top:4px solid var(--primary)}.rv-k .kpi.ok{border-top-color:var(--ok);background:var(--ok-soft)}.rv-k .kpi.warn{border-top-color:var(--warn);background:var(--warn-soft)}.rv-k .kpi.bad{border-top-color:var(--bad);background:var(--bad-soft)}
 .rv-k .kpi.ok .v{color:var(--ok)}.rv-k .kpi.warn .v{color:#9A6208}.rv-k .kpi.bad .v{color:var(--bad)}.rv-k .kpi.info{border-top-color:#2F6FB3;background:#E7F0FA}.rv-k .kpi.info .v{color:#2F6FB3}
 .rv-card{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:16px;overflow:hidden;box-shadow:0 1px 3px rgba(20,40,60,.05)}
-.rv-card.abs{--rv:#2E8B57;--rv-soft:#E3F3E9}.rv-card.rf{--rv:#C85A12;--rv-soft:#FBE9DD}
+.rv-card.abs{--rv:#2E8B57;--rv-soft:#E3F3E9}.rv-card.rf{--rv:#EE7A1E;--rv-soft:#FDEBDC}
 .rv-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;background:var(--rv-soft)}
 .rv-ico{width:40px;height:40px;border-radius:50%;background:var(--rv);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}.rv-ico svg{width:22px;height:22px}
 .rv-titre{flex:1;min-width:220px}.rv-titre h2{margin:0;font-size:18px;line-height:1.2}.rv-titre h2 a{color:inherit;text-decoration:none}
@@ -2012,9 +2012,17 @@ function assurerMenuRenfort() {
    Version de base : js/outils-donnees.js (contenu général, aucune donnée d'élève). Dès que Hanan modifie une fiche ici, une copie
    complète est gardée dans S.outils (synchro chiffrée) et publiée dans Firebase (membres/outils) : elle remplace la version de base chez les collègues. */
 const PICTO_OUTILS = '<svg class="pic" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M8.5 12.5l2 2 4-4.5"/><path d="M8.5 18h7"/></svg>';
+// 09/12 (Hanan) : un seul groupe, dans cet ordre : Absences AESH, Renfort, Fiches élèves AESH, Fiches outils, DS, Urgences direction, Examens
+const ORDRE_MENU = ['absences', 'renforts', 'fiches', 'outils', 'evals', 'urgences', 'examens'];
+function ordonnerMenu() {
+  const nav = document.getElementById('nav'); if (!nav) return;
+  const L = ORDRE_MENU.map(r => nav.querySelector(`a[href="#/${r}"]`)).filter(Boolean); let prev = L[0];
+  L.slice(1).forEach(a => { if (prev.nextElementSibling !== a) prev.insertAdjacentElement('afterend', a); prev = a; });
+}
+window.ordonnerMenu = ordonnerMenu;
 function assurerMenuOutils() {
   if (document.querySelector('#nav a[href="#/outils"]')) return; const ref = document.querySelector('#nav a[href="#/ess"]') || document.querySelector('#nav a[href="#/absences"]'); if (!ref) return;
-  ref.insertAdjacentHTML('afterend', `<a href="#/outils"><span class="ico" style="color:#A8790A">${PICTO_OUTILS}</span><span class="lib">Fiches outils</span></a>`);
+  ref.insertAdjacentHTML('afterend', `<a href="#/outils"><span class="ico" style="color:#C9A8EE">${PICTO_OUTILS}</span><span class="lib">Fiches outils</span></a>`);
 }
 function chargerOutilsDefaut(fin) {
   if (window.OUTILS_DEFAUT) return fin();
@@ -2024,16 +2032,16 @@ function chargerOutilsDefaut(fin) {
 const outilsCourants = () => S.outils && Array.isArray(S.outils.fiches) ? S.outils : JSON.parse(JSON.stringify(window.OUTILS_DEFAUT || { fiches: [], pdf: {} }));
 const outilsModifies = () => !!(S.outils && Array.isArray(S.outils.fiches));
 function assurerStyleOutils() { if (document.getElementById('style-outils')) return; document.head.insertAdjacentHTML('beforeend', `<style id="style-outils">
-.ot-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.ot-t{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:14px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-top:6px solid #A8790A;text-decoration:none;color:inherit;min-height:110px}
-.ot-t .ic{width:40px;height:40px;border-radius:10px;background:#A8790A;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px}.ot-t b{font-size:16px}.ot-t small{color:var(--muted,#666)}
-.ot-sec{border:1px solid var(--line,#ddd);border-left:6px solid #A8790A;border-radius:12px;padding:12px;margin-bottom:12px;background:var(--card,#fff)}.ot-sec.non{border-left-color:#2B2B2B}.ot-sec textarea{width:100%;min-height:150px;font:inherit;font-size:14.5px;line-height:1.45}
+.ot-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.ot-t{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:14px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-top:6px solid #9468C9;text-decoration:none;color:inherit;min-height:110px}
+.ot-t .ic{width:40px;height:40px;border-radius:10px;background:#9468C9;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px}.ot-t b{font-size:16px}.ot-t small{color:var(--muted,#666)}
+.ot-sec{border:1px solid var(--line,#ddd);border-left:6px solid #9468C9;border-radius:12px;padding:12px;margin-bottom:12px;background:var(--card,#fff)}.ot-sec.non{border-left-color:#2B2B2B}.ot-sec textarea{width:100%;min-height:150px;font:inherit;font-size:14.5px;line-height:1.45}
 .ot-sec input[type=text]{font-weight:700;font-size:15px;width:100%}@media (max-width:700px){.ot-grille{grid-template-columns:1fr 1fr}}</style>`); }
 function pageOutilsCockpit(id) {
   if (!window.OUTILS_DEFAUT) { $('#page').innerHTML = '<div class="card muted">Chargement des fiches…</div>'; return chargerOutilsDefaut(() => pageOutilsCockpit(id)); }
   assurerStyleOutils(); const O = outilsCourants();
   if (id) return outilsEditer(id);
   setTitle('Fiches outils', '<button class="btn" onclick="outilsNouvelle()">+ Nouvelle fiche</button>');
-  $('#page').innerHTML = `<div class="card" style="margin-bottom:14px;border-left:6px solid #A8790A"><b>Les collègues lisent ces fiches dans leur appli</b> (touche « Fiches outils »), sans pouvoir les modifier. Toi seule les modifies ici ; tes changements partent tout seuls (2 minutes environ, cockpit ouvert).
+  $('#page').innerHTML = `<div class="card" style="margin-bottom:14px;border-left:6px solid #9468C9"><b>Les collègues lisent ces fiches dans leur appli</b> (touche « Fiches outils »), sans pouvoir les modifier. Toi seule les modifies ici ; tes changements partent tout seuls (2 minutes environ, cockpit ouvert).
     <div class="small muted" style="margin-top:6px">${outilsModifies() ? `Ta version est en ligne${S.outils.maj ? ' (modifiée le ' + new Date(S.outils.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) + ')' : ''}. <button class="btn sm ghost" onclick="outilsToutRemettre()">Tout remettre à la version de base</button>` : 'Version de base (rédigée le 09/12/2026 à partir des connaissances récentes). Touche une fiche pour la modifier.'}</div></div>
     ${[['Par profil', O.fiches.filter(f => f.type !== 'situation')], ['Par besoin (ce qui gêne l\'élève)', O.fiches.filter(f => f.type === 'situation')]].map(([t, L]) => `<h3 style="margin:16px 0 8px">${t} <span class="small muted">${L.length} fiches</span></h3><div class="ot-grille">${L.map(f => `<a class="ot-t" href="#/outils/${encodeURIComponent(f.id)}"><span class="ic">${esc(f.ic || '•')}</span><b>${esc(f.titre)}</b><small>${esc(f.court || '')}</small><small>${(f.s || []).length} rubriques · ${(f.s || []).reduce((t, x) => t + (x[1] || []).length, 0)} points</small></a>`).join('')}</div>`).join('')}
     <div class="card" style="margin-top:14px"><b>À imprimer</b> <span class="small muted">(PDF communs, dans l'appli des collègues)</span><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${Object.values(O.pdf || {}).map(x => `<a class="btn sm" target="_blank" rel="noopener" href="https://cecilehanan-prog.github.io/cockpit-coordo/${esc(x.fichier)}">⎙ ${esc(x.titre)}</a>`).join('')}</div></div>`;
@@ -2336,21 +2344,22 @@ function render() {
   try { rendre(); } finally { dernierHash = location.hash || '#/synthese'; if (st) remettrePage(st); }
 }
 // 09/12 (Hanan) : un code couleur par thème, partout (cockpit + appli des collègues) : remplacements/absences vert, renforts orangé foncé,
-// demandes des profs violet, fiches élèves bleu ; le rouge est réservé aux urgences.
-const THEMES = { absences: 'abs', renforts: 'rf', evals: 'ds', fiches: 'fi', urgences: 'urg' };
+// 09/12 : renforts orangé, demandes des profs jaune, fiches outils mauve, fiches élèves bleu ; le rouge est réservé aux urgences.
+const THEMES = { absences: 'abs', renforts: 'rf', evals: 'ds', fiches: 'fi', urgences: 'urg', outils: 'ot' };
 function assurerStyleTheme() {
   if (document.getElementById('style-theme')) return;
   const st = document.createElement('style'); st.id = 'style-theme';
   st.textContent = `
-body[data-theme=abs]{--th:#2E8B57;--th-soft:#E3F3E9;--th-f:#1F6B42}body[data-theme=rf]{--th:#C85A12;--th-soft:#FBE9DD;--th-f:#9A430C}
-body[data-theme=ds]{--th:#7B4FC0;--th-soft:#EFE8FA;--th-f:#5B3796}body[data-theme=fi]{--th:#2F6FB3;--th-soft:#E7F0FA;--th-f:#235489}body[data-theme=urg]{--th:#C8443C;--th-soft:#F9E3E1;--th-f:#9E2F28}
+body[data-theme=abs]{--th:#2E8B57;--th-soft:#E3F3E9;--th-f:#1F6B42}body[data-theme=rf]{--th:#EE7A1E;--th-soft:#FDEBDC;--th-f:#B5530A}
+body[data-theme=ds]{--th:#E8B820;--th-soft:#FDF5D6;--th-f:#7A5E00}body[data-theme=ot]{--th:#A57BD1;--th-soft:#F1EAF9;--th-f:#6B4A9A}body[data-theme=fi]{--th:#2F6FB3;--th-soft:#E7F0FA;--th-f:#235489}body[data-theme=urg]{--th:#C8443C;--th-soft:#F9E3E1;--th-f:#9E2F28}
 body[data-theme] #title{border-left:6px solid var(--th);padding-left:10px;color:var(--th-f)}
 body[data-theme] .rv-tuiles .rv-t,body[data-theme] .rv-tuiles .rv-t.ok,body[data-theme] .rv-tuiles .rv-t.bad,body[data-theme] .rv-tuiles .rv-t.warn,body[data-theme] .rv-tuiles .rv-t.info{border-top-color:var(--th);background:var(--th-soft)}
 body[data-theme] .rv-tuiles .rv-t .v{color:var(--th-f)!important}body[data-theme] .rv-tuiles.petites .rv-t{background:#fff}
 body[data-theme=abs] .rv-p.bad,body[data-theme=rf] .rv-p.bad{background:var(--th);color:#fff}
 body[data-theme=ds] #page .kpi,body[data-theme=urg] #page .kpi{border-left-color:var(--th)}body[data-theme=ds] #page .card,body[data-theme=urg] #page .card{border-top:4px solid var(--th)}
 body[data-theme] #topactions .btn.primary,body[data-theme] #page .rv-head .btn.primary,body[data-theme=ds] #page .btn.primary{background:var(--th);border-color:var(--th)}
-#nav a[href="#/absences"] .ico{color:#7FD6A2}#nav a[href="#/renforts"] .ico{color:#F5A26B}#nav a[href="#/evals"] .ico{color:#C2A6F2}#nav a[href="#/fiches"] .ico{color:#8CC4F2}`;
+body[data-theme=ds] #topactions .btn.primary,body[data-theme=ds] #page .btn.primary{color:#3A2E00}
+#nav a[href="#/absences"] .ico{color:#7FD6A2}#nav a[href="#/renforts"] .ico{color:#FFA25A}#nav a[href="#/evals"] .ico{color:#F5D46A}#nav a[href="#/fiches"] .ico{color:#8CC4F2}`;
   document.head.appendChild(st);
 }
 function rendre() {
@@ -2359,7 +2368,7 @@ function rendre() {
   const [, name, id] = hash.split('/');
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + name));
   document.querySelectorAll('#bottombar a').forEach(a => a.classList.toggle('on', a.dataset.r === name)); toggleMenu(false);
-  assurerMenuRenfort(); assurerStyleTheme(); if (THEMES[name]) document.body.dataset.theme = THEMES[name]; else delete document.body.dataset.theme; $('#topactions').innerHTML = ''; majSemSel(); majCompteurAlertes(); majCompteursMenu(); majCompteurRenforts();
+  assurerMenuRenfort(); assurerMenuUrgences(); ordonnerMenu(); assurerStyleTheme(); if (THEMES[name]) document.body.dataset.theme = THEMES[name]; else delete document.body.dataset.theme; $('#topactions').innerHTML = ''; majSemSel(); majCompteurAlertes(); majCompteursMenu(); majCompteurRenforts();
   const ss = document.getElementById('savestate'); if (ss && !ss.textContent) ss.textContent = 'Données chargées';
   $('#brand-sub').textContent = (S.etablissement || 'Suivi AESH') + ' · ' + S.annee;
   const bb = document.getElementById('btn-back'); if (bb) bb.style.display = name === 'synthese' || !routes[name] && !(name === 'eleves' || name === 'aesh' || name === 'pps') ? 'none' : ''; // Synthèse = page de départ : pas de bouton retour (08/12)

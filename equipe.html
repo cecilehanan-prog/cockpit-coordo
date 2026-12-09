@@ -21,7 +21,7 @@ button.second{background:transparent;color:var(--bleu);border:1px solid var(--bl
 .vide{color:var(--gris);text-align:center;padding:18px}
 .badge{display:inline-block;background:var(--okf);color:var(--ok);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:650}
 /* 08/12 : présentation plus visuelle (couleur par type, jour en pastille de couleur) */
-.carte{border-left:5px solid var(--bord,var(--ligne))}.carte.renfort{--bord:#C85A12}.carte.rempl{--bord:#2E8B57}.carte.ds{--bord:#7B4FC0}
+.carte{border-left:5px solid var(--bord,var(--ligne))}.carte.renfort{--bord:#EE7A1E}.carte.rempl{--bord:#2E8B57}.carte.ds{--bord:#F2C230}
 .touches{display:grid;grid-template-columns:1fr 1fr;gap:12px}.touche{position:relative;display:flex;flex-direction:column;gap:6px;min-height:150px;padding:16px 14px;border-radius:18px;background:var(--carte);border:1px solid var(--ligne);border-top:6px solid var(--t);text-decoration:none;color:var(--texte)}
 .touche .ti{width:44px;height:44px;border-radius:12px;background:var(--t);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}.touche b{font-size:18px;line-height:1.2}.touche small{color:var(--gris);font-size:13.5px}
 .nb{position:absolute;top:12px;right:12px;min-width:30px;height:30px;padding:0 8px;border-radius:999px;background:var(--t);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
@@ -41,7 +41,7 @@ h2 .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-righ
 .jt{display:flex;flex-direction:column}.jt small{color:var(--gris);font-size:13px}.j{display:inline-block;padding:2px 10px;border-radius:8px;color:#fff;font-weight:700;font-size:14px;background:var(--c)}.hr{font-weight:650;font-size:16px}
 .tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:650;color:#fff;background:var(--bord)}
 .ligne2{margin-top:6px;font-size:15px}.qui{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;font-size:13px;color:var(--gris)}.qui span{background:var(--fond);border-radius:999px;padding:2px 9px;color:var(--texte);font-weight:600}
-.carte button{width:100%}.carte.renfort button:not(.second){background:#C85A12}.carte.rempl button:not(.second){background:#24744A}
+.carte button{width:100%}.carte.renfort button:not(.second){background:#EE7A1E}.carte.rempl button:not(.second){background:#24744A}
 .form-ag label{display:block;font-weight:650;margin:10px 0 4px}.form-ag input,.form-ag textarea{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--ligne);border-radius:10px;background:var(--carte);color:var(--texte)}.form-ag .deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form-ag .deux>div{min-width:0}.form-ag input{min-width:0;-webkit-appearance:none;appearance:none}
 .carte.note-moi{background:#FFF8D6;border-color:#E8D27A;--bord:#C9A227}@media (prefers-color-scheme:dark){.carte.note-moi{background:#3A3315;border-color:#6B5B1E}}.btns{display:flex;gap:8px}.btns button{flex:1}
 .ag-t{font-weight:700;font-size:17px;margin-top:6px}.ag-l{font-size:15px;margin-top:2px}.carte.ag{--bord:var(--ag)}.tag.ag{background:var(--ag)}
@@ -54,7 +54,7 @@ h2 .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-righ
 .cg .cg-t,.cg .cg-s,.cg .cg-d,.cg .cg-moi{color:var(--texte)}.cg .cg-n{background:var(--carte);color:var(--texte);border:1px solid color-mix(in srgb,var(--t) 40%,var(--carte))}.cg.complet .cg-n{background:var(--carte)}.cg .abs-p{border:1px solid rgba(0,0,0,.12)}
 .titre-sel,.titre-sel[style]{background:color-mix(in srgb,var(--t) 22%,var(--carte))!important;color:var(--texte)!important;border-left:6px solid color-mix(in srgb,var(--t) 60%,var(--carte))}
 .carte.rempl{background:color-mix(in srgb,var(--bord) 14%,var(--carte))}
-.carte.renfort button:not(.second){background:color-mix(in srgb,#C85A12 30%,var(--carte));color:var(--texte)}.carte.rempl button:not(.second){background:color-mix(in srgb,#2E8B57 30%,var(--carte));color:var(--texte)}
+.carte.renfort button:not(.second){background:color-mix(in srgb,#EE7A1E 30%,var(--carte));color:var(--texte)}.carte.rempl button:not(.second){background:color-mix(in srgb,#2E8B57 30%,var(--carte));color:var(--texte)}
 .carte{border-left-color:color-mix(in srgb,var(--bord,var(--ligne)) 60%,var(--carte))}
 .tag,.tag.ag{background:color-mix(in srgb,var(--ag,var(--bord)) 25%,var(--carte));color:var(--texte)}
 .bascule a.on{background:color-mix(in srgb,var(--bleu) 22%,var(--carte));color:var(--texte)}
@@ -166,10 +166,10 @@ function afficher() {
     h.textContent = 'Bonjour ' + (moi.nom || '').split(' ')[0];
     M.innerHTML = `<div class="touches">
       <a class="touche" style="--t:#2E8B57" href="${lienNav({ v: 'rempl' })}"><span class="ti">⇄</span><b>Remplacements</b><small>${[nC ? nC + ' à prendre' : '', C.some(aMoiC) ? '✓ ' + C.filter(aMoiC).length + ' pour toi' : ''].filter(Boolean).join(' · ') || 'rien à prendre'}</small>${nC ? `<span class="nb">${nC}</span>` : ''}</a>
-      <a class="touche" style="--t:#C85A12" href="${lienNav({ v: 'rf' })}"><span class="ti">✚</span><b>Renforts</b><small>${[nG ? nG + ' place' + (nG > 1 ? 's' : '') + ' libre' + (nG > 1 ? 's' : '') : '', G.some(aMoiG) ? '✓ ' + G.filter(aMoiG).length + ' pour toi' : ''].filter(Boolean).join(' · ') || 'rien en ce moment'}</small>${nG ? `<span class="nb">${nG}</span>` : ''}</a>
-      <a class="touche" style="--t:#7B4FC0" href="${lienNav({ v: 'ds' })}"><span class="ti">✎</span><b>Demandes des profs</b><small>DS, évaluations${nD ? ' · ' + nD : ''}</small>${nD ? `<span class="nb">${nD}</span>` : ''}</a>
-      <a class="touche" style="--t:#2F6FB3" href="fiches.html#e=${encodeURIComponent(E)}&p=${encodeURIComponent(CLE || '')}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a>
+      <a class="touche" style="--t:#EE7A1E" href="${lienNav({ v: 'rf' })}"><span class="ti">✚</span><b>Renforts</b><small>${[nG ? nG + ' place' + (nG > 1 ? 's' : '') + ' libre' + (nG > 1 ? 's' : '') : '', G.some(aMoiG) ? '✓ ' + G.filter(aMoiG).length + ' pour toi' : ''].filter(Boolean).join(' · ') || 'rien en ce moment'}</small>${nG ? `<span class="nb">${nG}</span>` : ''}</a>
+      <a class="touche" style="--t:#F2C230" href="${lienNav({ v: 'ds' })}"><span class="ti">✎</span><b>Demandes des profs</b><small>DS, évaluations${nD ? ' · ' + nD : ''}</small>${nD ? `<span class="nb">${nD}</span>` : ''}</a>
       <a class="touche" style="--t:${AG}" href="${lienNav({ v: 'ag' })}"><span class="ti">▦</span><b>Mon agenda</b><small>${agProchain()}</small>${agSemaine().length ? `<span class="nb">${agSemaine().length}</span>` : ''}</a>
+      <a class="touche" style="--t:#2F6FB3" href="fiches.html#e=${encodeURIComponent(E)}&p=${encodeURIComponent(CLE || '')}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a>
       <a class="touche" style="--t:${OUT}" href="${lienNav({ v: 'out' })}"><span class="ti">✿</span><b>Fiches outils</b><small>pour accompagner nos élèves</small></a></div>
       <p class="evol">🌱 Notre application grandit avec nous : de nouvelles rubriques et des améliorations arrivent régulièrement, au fil de nos besoins et de nos idées.</p>${maj}`;
     return;
@@ -177,7 +177,7 @@ function afficher() {
   if (V === 'ag') { pageAgenda(h, N); return; }
   if (V === 'out') { pageOutils(h, N); return; }
   if (V === 'ds') { h.textContent = 'Demandes des profs'; M.innerHTML = `${retour({ v: '' })}${D.length ? D.map(carteD).join('') : '<div class="carte vide">Aucune demande pour toi en ce moment.</div>'}${maj}`; return; }
-  const RF = V === 'rf', coul = RF ? '#C85A12' : '#2E8B57';
+  const RF = V === 'rf', coul = RF ? '#EE7A1E' : '#2E8B57';
   h.textContent = RF ? 'Renforts' : 'Remplacements';
   // éléments : un créneau à prendre (remplacement) ou un groupe de places (renfort)
   const L = RF ? G.map(g => ({ c: g.c, libres: libresG(g), moi: aMoiG(g), html: () => carteR(g) })) : C.map(c => ({ c, libres: libreC(c) ? 1 : 0, moi: aMoiC(c), html: () => carteC(c) }));
@@ -283,7 +283,7 @@ function pageAgenda(h, N) {
 
 /* 09/12 (Hanan) : FICHES OUTILS pour accompagner nos élèves. Version de base : js/outils-donnees.js ; si la coordinatrice a modifié
    les fiches dans le cockpit, sa version (publiée dans membres/outils) remplace la version de base. Lecture seule pour l'équipe. */
-const OUT = '#F2A93B'; // 09/12 : orangé-abricot chaleureux (plus de moutarde)
+const OUT = '#A57BD1'; // 09/12 : mauve pastel (Hanan)
 let OUTILS_PUB = null;
 async function chargerOutils() {
   try { const c = window.COCKPIT_FIREBASE, r = await fetch('https://firestore.googleapis.com/v1/projects/' + c.projectId + '/databases/(default)/documents/enligne/' + encodeURIComponent(E) + '/membres/outils?key=' + c.apiKey, { cache: 'no-store' });
@@ -318,7 +318,7 @@ function pageOutils(h, N) {
   M.innerHTML = `${retour({ v: '', c: '', sec: '', t: '' })}<div class="bascule"><a class="${B ? '' : 'on'}" href="${lienNav({ t: '' })}">🧩 Par profil</a><a class="${B ? 'on' : ''}" href="${lienNav({ t: 'b' })}">🎯 Par besoin</a></div>
     <p class="gris" style="margin:0 0 10px">${B ? 'Partons de ce qui gêne l\'élève, quel que soit son profil : que faire tout de suite, puis pour prévenir.' : 'Pour comprendre chaque profil. Le PPS ou le PAP et l\'élève lui-même passent toujours en premier.'}</p>
     <div class="touches">${L.map(x => `<a class="touche" style="--t:${OUT};min-height:130px" href="${lienNav({ c: x.id })}"><span class="ti">${esc(x.ic || '•')}</span><b>${esc(x.titre)}</b><small>${esc(x.court || '')}</small></a>`).join('')}
-    ${B ? '' : `<a class="touche" style="--t:#E8913A;min-height:130px" href="${lienNav({ c: 'imprimer' })}"><span class="ti">⎙</span><b>À imprimer</b><small>cartes, grille d'observation, pause…</small></a>`}</div>
+    ${B ? '' : `<a class="touche" style="--t:#7E57B5;min-height:130px" href="${lienNav({ c: 'imprimer' })}"><span class="ti">⎙</span><b>À imprimer</b><small>cartes, grille d'observation, pause…</small></a>`}</div>
     <p class="gris" style="text-align:center;margin-top:14px">Fiches tenues à jour par la coordinatrice${OUTILS_PUB && OUTILS_PUB.maj ? ' · ' + new Date(OUTILS_PUB.maj).toLocaleDateString('fr-FR') : ''}.</p>`;
 }
 
