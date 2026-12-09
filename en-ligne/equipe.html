@@ -48,7 +48,7 @@ h2 .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-righ
 .fiche{display:inline-block;margin-top:6px;color:var(--bleu);font-weight:600;text-decoration:none}@media (prefers-color-scheme:dark){.fiche{color:#7FB2CF}}
 </style></head><body><header id="h">Équipe AESH</header><main id="m"><div class="carte gris">Chargement…</div></main>
 <script src="js/sync-config.js"></script>
-<script src="js/outils-donnees.js?v=20261209q"></script>
+<script src="js/outils-donnees.js?v=20261209r"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
@@ -278,7 +278,7 @@ async function chargerOutils() {
 }
 const outils = () => OUTILS_PUB && Array.isArray(OUTILS_PUB.fiches) ? OUTILS_PUB : (window.OUTILS_DEFAUT || { fiches: [], pdf: {} });
 const SEC_IC = ['💡', '🏫', '🚶', '🌬️', '🧰', '⛔'];
-const secIc = (t, i) => /ne surtout pas|à éviter|attention/i.test(t) ? '⛔' : /crise|stress/i.test(t) ? '🌬️' : /matériel/i.test(t) ? '🧰' : /deux cours|hors classe/i.test(t) ? '🚶' : /en classe/i.test(t) ? '🏫' : /comprendre/i.test(t) ? '💡' : SEC_IC[i % 6];
+const secIc = (t, i) => /ne surtout pas|à éviter/i.test(t) ? '⛔' : /tout de suite/i.test(t) ? '⏱️' : /ensuite|prévenir/i.test(t) ? '🗓️' : /voir aussi/i.test(t) ? '↗️' : /partir de/i.test(t) ? '🔍' : /contredis/i.test(t) ? '⚖️' : /masquage/i.test(t) ? '🎭' : /traitement/i.test(t) ? '💊' : /crise|stress/i.test(t) ? '🌬️' : /matériel/i.test(t) ? '🧰' : /deux cours|hors classe/i.test(t) ? '🚶' : /en classe/i.test(t) ? '🏫' : /comprendre/i.test(t) ? '💡' : SEC_IC[i % 6];
 function pageOutils(h, N) {
   const O = outils(), C = N.get('c') || '', SC = N.get('sec'), PDF = O.pdf || {};
   const lienPdf = k => PDF[k] ? `<a class="touche" style="--t:${OUT};min-height:110px" href="${esc(PDF[k].fichier)}" target="_blank" rel="noopener"><span class="ti">⎙</span><b>${esc(PDF[k].titre)}</b><small>PDF à imprimer</small></a>` : '';
@@ -289,7 +289,11 @@ function pageOutils(h, N) {
     const S2 = f.s || [];
     if (SC != null && S2[+SC]) { const [t, pts] = S2[+SC], non = secIc(t, +SC) === '⛔';
       h.textContent = f.titre;
-      M.innerHTML = `${retour({ sec: '' })}<div class="titre-sel" style="--t:${non ? '#2B2B2B' : OUT}"><b>${secIc(t, +SC)} ${esc(t)}</b></div>${(pts || []).map(x => `<div class="carte" style="--bord:${non ? '#2B2B2B' : OUT};font-size:16.5px">${non ? '⛔ ' : ''}${esc(x)}</div>`).join('') || '<div class="carte vide">Rien pour l\'instant.</div>'}
+      // « Voir aussi » : un point qui nomme une fiche (ou un PDF) devient un lien
+      const lien = x => { const g = (O.fiches || []).filter(y => y.id !== f.id && x.toLowerCase().includes(String(y.titre).toLowerCase())).sort((a, b) => b.titre.length - a.titre.length)[0];
+        if (g) { const k = (g.s || []).findIndex(z => x.toLowerCase().includes('› ' + String(z[0]).toLowerCase())); return lienNav({ c: g.id, sec: k >= 0 ? String(k) : '' }); }
+        const pk = Object.keys(PDF).find(k => x.toLowerCase().includes(String(PDF[k].titre).toLowerCase())); return pk ? PDF[pk].fichier : ''; };
+      M.innerHTML = `${retour({ sec: '' })}<div class="titre-sel" style="--t:${non ? '#2B2B2B' : OUT}"><b>${secIc(t, +SC)} ${esc(t)}</b></div>${(pts || []).map(x => { const l = /voir aussi/i.test(t) ? lien(x) : ''; return l ? `<a class="carte" style="--bord:${OUT};font-size:16.5px;display:block;text-decoration:none;color:inherit" href="${esc(l)}"${/\.pdf$/.test(l) ? ' target="_blank" rel="noopener"' : ''}>${esc(x)} <b style="color:${OUT}">›</b></a>` : `<div class="carte" style="--bord:${non ? '#2B2B2B' : OUT};font-size:16.5px">${non ? '⛔ ' : ''}${esc(x)}</div>`; }).join('') || '<div class="carte vide">Rien pour l\'instant.</div>'}
         <div class="btns" style="margin-top:6px">${+SC > 0 ? `<a class="retour" style="flex:1" href="${lienNav({ sec: String(+SC - 1) })}">‹ ${esc(S2[+SC - 1][0])}</a>` : '<span style="flex:1"></span>'}${+SC < S2.length - 1 ? `<a class="retour" style="flex:1;text-align:right" href="${lienNav({ sec: String(+SC + 1) })}">${esc(S2[+SC + 1][0])} ›</a>` : ''}</div>`; return; }
     h.textContent = f.titre;
     M.innerHTML = `${retour({ c: '', sec: '' })}<div class="titre-sel" style="--t:${OUT}"><b>${esc(f.ic || '')} ${esc(f.titre)}</b><div style="font-size:14px;font-weight:400;opacity:.9">${esc(f.court || '')}</div></div>
@@ -297,26 +301,33 @@ function pageOutils(h, N) {
       ${(f.pdf || []).filter(k => PDF[k]).length ? `<h2>À imprimer</h2><div class="touches">${f.pdf.map(lienPdf).join('')}</div>` : ''}`; return;
   }
   h.textContent = 'Fiches outils';
-  M.innerHTML = `${retour({ v: '', c: '', sec: '' })}<p class="gris" style="margin:0 0 10px">Des pistes concrètes pour accompagner nos élèves en classe et en dehors. Le PPS ou le PAP et l'élève lui-même passent toujours en premier.</p>
-    <div class="touches">${(O.fiches || []).map(x => `<a class="touche" style="--t:${OUT};min-height:130px" href="${lienNav({ c: x.id })}"><span class="ti">${esc(x.ic || '•')}</span><b>${esc(x.titre)}</b><small>${esc(x.court || '')}</small></a>`).join('')}
-    <a class="touche" style="--t:#5A4106;min-height:130px" href="${lienNav({ c: 'imprimer' })}"><span class="ti">⎙</span><b>À imprimer</b><small>cartes, échelle des émotions, pause…</small></a></div>
+  const B = N.get('t') === 'b', L = (O.fiches || []).filter(x => B ? x.type === 'situation' : x.type !== 'situation');
+  M.innerHTML = `${retour({ v: '', c: '', sec: '', t: '' })}<div class="bascule"><a class="${B ? '' : 'on'}" href="${lienNav({ t: '' })}">🧩 Par profil</a><a class="${B ? 'on' : ''}" href="${lienNav({ t: 'b' })}">🎯 Par besoin</a></div>
+    <p class="gris" style="margin:0 0 10px">${B ? 'Partons de ce qui gêne l\'élève, quel que soit son profil : que faire tout de suite, puis pour prévenir.' : 'Pour comprendre chaque profil. Le PPS ou le PAP et l\'élève lui-même passent toujours en premier.'}</p>
+    <div class="touches">${L.map(x => `<a class="touche" style="--t:${OUT};min-height:130px" href="${lienNav({ c: x.id })}"><span class="ti">${esc(x.ic || '•')}</span><b>${esc(x.titre)}</b><small>${esc(x.court || '')}</small></a>`).join('')}
+    ${B ? '' : `<a class="touche" style="--t:#5A4106;min-height:130px" href="${lienNav({ c: 'imprimer' })}"><span class="ti">⎙</span><b>À imprimer</b><small>cartes, grille d'observation, pause…</small></a>`}</div>
     <p class="gris" style="text-align:center;margin-top:14px">Fiches tenues à jour par la coordinatrice${OUTILS_PUB && OUTILS_PUB.maj ? ' · ' + new Date(OUTILS_PUB.maj).toLocaleDateString('fr-FR') : ''}.</p>`;
 }
 
 function pageMes(h, N, titre) {
   const F = N.get('f') || '', auj = aujIso();
-  if (F) { const x = MES.find(m => m.id === F) || { date: '', heure: '', texte: '' };
-    h.textContent = F === 'n' ? 'Nouvelle note' : 'Modifier';
-    M.innerHTML = `${retour({ f: '' })}<div class="carte form-ag"><label for="mes-texte">Ma note</label><textarea id="mes-texte" rows="5" maxlength="2000" placeholder="ex. apporter le cahier de liaison, rendez-vous avec la famille…">${esc(x.texte)}</textarea>
+  if (F === 'idees') { const OB = (outils().observer || (window.OUTILS_DEFAUT || {}).observer || []), G = (outils().pdf || {}).observation;
+    h.textContent = 'Que observer ?';
+    M.innerHTML = `${retour({ f: '' })}<p class="gris" style="margin:0 0 10px">Pour tous les profils. Nous notons des faits, avec l'heure, jamais un diagnostic. Seulement les initiales de l'élève.</p>${OB.map(([g, L]) => `<div class="carte" style="--bord:${AG_T.moi}"><div class="ag-t" style="margin-top:0">${esc(g)}</div>${L.map(x => `<div style="margin-top:6px">• ${esc(x)}</div>`).join('')}</div>`).join('')}
+      <button style="width:100%;background:${AG_T.moi}" onclick="location.hash='${lienNav({ f: 'obs' }).slice(1)}'">👁 Nouvelle observation</button>${G ? `<a class="fiche" style="display:block;text-align:center;margin-top:12px" href="${esc(G.fichier)}" target="_blank" rel="noopener">⎙ Grille d'observation à imprimer ›</a>` : ''}`; return; }
+  if (F) { const obs = F === 'obs', x = MES.find(m => m.id === F) || { date: obs ? aujIso() : '', heure: obs ? maintenant().slice(11, 16) : '', texte: obs ? "Élève (initiales) :\nCours / lieu :\nAvant (ce qui s'est passé) :\nCe que j'observe (faits) :\nCe que j'ai essayé :\nEffet (+ / = / −) :" : '' };
+    h.textContent = obs ? 'Nouvelle observation' : F === 'n' ? 'Nouvelle note' : 'Modifier';
+    M.innerHTML = `${retour({ f: '' })}<div class="carte form-ag">${obs ? '<p class="gris" style="margin:0">Des faits, avec l\'heure, sans diagnostic. <a class="fiche" style="margin:0" href="' + lienNav({ f: 'idees' }) + '">💡 Idées</a></p>' : ''}<label for="mes-texte">${obs ? 'Mon observation' : 'Ma note'}</label><textarea id="mes-texte" rows="${obs ? 8 : 5}" maxlength="2000" placeholder="ex. apporter le cahier de liaison, rendez-vous avec la famille…">${esc(x.texte)}</textarea>
       <div class="deux"><div><label for="mes-date">Date (facultatif)</label><input id="mes-date" type="date" value="${esc(x.date)}"></div><div><label for="mes-heure">Heure</label><input id="mes-heure" type="time" step="300" value="${esc(x.heure)}"></div></div>
       <p class="gris" style="margin:8px 0 0">Avec une date, elle s'affiche aussi dans « Les 7 prochains jours ».</p>
-      <button style="width:100%;background:${AG_T.moi}" onclick="mesEnregistrer('${esc(F)}')">Enregistrer</button></div>`;
+      <button style="width:100%;background:${AG_T.moi}" onclick="mesEnregistrer('${obs ? 'n' : esc(F)}')">Enregistrer</button></div>`;
     return; }
   h.textContent = titre;
   const avecDate = MES.filter(x => x.date).sort((a, b) => (a.date + (a.heure || '')).localeCompare(b.date + (b.heure || ''))), aVenir = avecDate.filter(x => x.date >= auj), passees = avecDate.filter(x => x.date < auj), notes = MES.filter(x => !x.date).sort((a, b) => String(b.le).localeCompare(String(a.le)));
   const carteNote = x => `<div class="carte note-moi"><div style="white-space:pre-wrap;font-size:16px">${esc(x.texte)}</div>${boutonsMes(x)}</div>`;
   M.innerHTML = `${retour({ a: '', f: '' })}<p class="gris" style="margin:0 0 10px">🔒 Ces notes et ces dates restent sur ce téléphone : personne d'autre ne les voit, pas même la coordinatrice.</p>
-    <button style="width:100%;margin:0 0 14px;background:${AG_T.moi}" onclick="location.hash='${lienNav({ f: 'n' }).slice(1)}'">＋ Ajouter une note ou une date</button>
+    <button style="width:100%;margin:0 0 8px;background:${AG_T.moi}" onclick="location.hash='${lienNav({ f: 'n' }).slice(1)}'">＋ Ajouter une note ou une date</button>
+    <div class="btns" style="margin-bottom:14px"><button class="second" onclick="location.hash='${lienNav({ f: 'obs' }).slice(1)}'">👁 Nouvelle observation</button><button class="second" onclick="location.hash='${lienNav({ f: 'idees' }).slice(1)}'">💡 Que observer ?</button></div>
     ${aVenir.length ? `<h2><span class="pt" style="background:${AG_T.moi}"></span>Mes dates</h2>${aVenir.map(x => carteAg({ k: 'moi', date: x.date, heure: x.heure, x })).join('')}` : ''}
     ${notes.length ? `<h2><span class="pt" style="background:#C9A227"></span>Mes notes</h2>${notes.map(carteNote).join('')}` : ''}
     ${passees.length ? `<h2>Dates passées</h2>${passees.slice(-5).map(x => carteAg({ k: 'moi', date: x.date, heure: x.heure, x })).join('')}` : ''}
