@@ -119,13 +119,13 @@ function afficher() {
   // 09/12 (Hanan) : une couleur par AESH absente (la même partout), une par jour (par heure), une par classe (par classe)
   const PAL_A = ['#F4D03F', '#00B8D9', '#7CB342', '#FF8FAB', '#E74C3C', '#6D4C41', '#1B2A49', '#2D3436'], PAL_C = ['#0E7C86', '#8E44AD', '#C0392B', '#2471A3', '#B7950B', '#117A65', '#A04000', '#6C3483', '#D35400', '#1F618D'];
   const ABS = [...new Set(C.map(c => c.absent).filter(Boolean))].sort(), coulAbs = n => PAL_A[Math.max(0, ABS.indexOf(n)) % PAL_A.length], txtAbs = n => ['#F4D03F', '#7CB342', '#00B8D9', '#FF8FAB'].includes(coulAbs(n)) ? '#1a1a1a' : '#fff';
-  const pastAbs = n => `<span class="abs-p" style="--a:${coulAbs(n)};--at:${txtAbs(n)}">${esc(String(n).split(' ')[0])}</span>`;
+  const pastAbs = n => `<span class="abs-p" style="--a:${coulAbs(n)};--at:${txtAbs(n)}">${esc(String(n).split(' ')[0])} est absent.e</span>`; // 09/12 (Hanan) : « Prénom est absent.e », plus clair
   const carteC = c => {
     const p = prises[c.id], pris = p && !p.annulee, aMoi = pris && p.aeshId === moi.aeshId, debute = commence(c.date, c.debut), occ = !aMoi && occupee(c.date, c.debut, c.fin);
-    return `<div class="carte rempl ${aMoi ? 'moi' : pris ? 'pris' : ''}" style="--bord:${coulAbs(c.absent)}">${tete(c.date, c.debut, c.fin, `<span class="abs-p" style="--a:${coulAbs(c.absent)};--at:${txtAbs(c.absent)}">remplace ${esc(String(c.absent || '').split(' ')[0])}</span>`)}
+    return `<div class="carte rempl ${aMoi ? 'moi' : pris ? 'pris' : ''}" style="--bord:${coulAbs(c.absent)}">${tete(c.date, c.debut, c.fin, `<span class="abs-p" style="--a:${coulAbs(c.absent)};--at:${txtAbs(c.absent)}">${esc(String(c.absent || '').split(' ')[0])} est absent.e</span>`)}
       <div class="ligne2">${c.classe ? '<b>' + esc(c.classe) + '</b>' : ''}${c.matiere ? (c.classe ? ' · ' : '') + esc(c.matiere) : ''}${c.salle ? ' · salle ' + esc(c.salle) : ''}</div>${c.prof ? `<div class="gris">Prof : ${esc(c.prof)}</div>` : ''}${c.eleve ? `<div class="gris">Élève n° <b>${esc(c.eleve)}</b></div>` : ''}
       ${c.fiche ? `<a class="fiche" href="${esc(c.fiche)}" target="_blank" rel="noopener">Voir la fiche de l'élève ›</a>` : ''}
-      <div class="gris">${c.site ? esc(c.site) + ' · ' : ''}AESH absente : ${esc(c.absent)}${c.semaine ? ' · semaine ' + esc(c.semaine) : ''}</div>
+      <div class="gris">${c.site ? esc(c.site) + ' · ' : ''}AESH absent.e : ${esc(c.absent)}${c.semaine ? ' · semaine ' + esc(c.semaine) : ''}</div>
       ${aMoi ? `<div class="etat">✓ Tu prends ce créneau</div>${debute ? '' : verrou(c.date, c.debut) ? VERROU : `<button class="second" onclick="agir('annule','${c.id}')">Je ne peux plus</button>`}`
         : pris ? `<div class="gris" style="margin-top:6px">Pris par ${esc(p.nom || 'une collègue')}</div>`
         : debute ? '<div class="gris" style="margin-top:6px">Le cours a commencé</div>'
