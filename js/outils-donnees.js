@@ -459,6 +459,44 @@ window.OUTILS_DEFAUT = {
       ]]
     ], pdf: ['destress'] },
 
+    { id: 'sens', ic: '◐', titre: 'Déficience auditive ou visuelle', court: 'entendre, voir : compenser au quotidien', s: [
+      ['Comprendre', [
+        'Déficience auditive : de la gêne légère à la surdité. L\'élève peut porter des appareils, un implant, utiliser la LSF ou la LfPC.',
+        'Déficience visuelle : de la malvoyance à la cécité. Champ de vision, contraste, éblouissement : chaque élève est différent.',
+        'Suivre un cours demande un effort énorme (lire sur les lèvres, déchiffrer) : la fatigue arrive vite, surtout l\'après-midi.',
+        'Le PPS précise le matériel et les aides (SAPAD, SSEFS, SAAAIS) : nous nous y référons toujours.'
+      ]],
+      ['En classe', [
+        'Audition : place devant, de côté par rapport à la fenêtre ; parler face à lui, sans main devant la bouche ; écrire les mots clés au tableau.',
+        'Audition : signaler qui parle pendant les échanges ; répéter les questions des camarades ; vidéos sous-titrées.',
+        'Vision : documents agrandis ou numériques (taille et contraste choisis par l\'élève), police simple, peu d\'éléments par page.',
+        'Vision : décrire à voix haute ce qui est montré au tableau ou à l\'écran ; donner le support avant le cours si possible.',
+        'Évaluation : tiers-temps, sujet adapté (agrandi, braille, numérique), salle calme si prévus.'
+      ]],
+      ['Entre deux cours et hors classe', [
+        'Audition : annonces orales et alarmes peu entendues : prévenir l\'élève (changement de salle, exercice incendie).',
+        'Vision : repérer les trajets avec lui, signaler les obstacles, ne pas déplacer ses affaires.',
+        'Cantine, cour : endroits bruyants ou mal éclairés plus difficiles ; proposer un repère.'
+      ]],
+      ['Stress, crise : que faire', [
+        'Fatigue et isolement sont fréquents : proposer une pause au calme.',
+        'Vérifier d\'abord le matériel (pile de l\'appareil, micro HF, loupe, tablette).',
+        'Rassurer en se plaçant face à lui (audition) ou en se présentant par son prénom (vision).'
+      ]],
+      ['Matériel utile', [
+        'Audition : micro HF porté par l\'enseignant, appareils et piles de rechange, sous-titres.',
+        'Vision : loupe, télé-agrandisseur, tablette, logiciel d\'agrandissement ou de lecture d\'écran, cahiers à lignes renforcées.',
+        'Éclairage adapté, pas de reflets sur le tableau.'
+      ]],
+      ['À ne surtout pas faire', [
+        'Parler en tournant le dos ou en marchant (audition).',
+        'Hausser exagérément la voix ou articuler à l\'excès : ça déforme les lèvres.',
+        'Toucher ou guider un élève malvoyant sans le prévenir et sans lui proposer le bras.',
+        'Lui dire « regarde là » en montrant du doigt (vision).',
+        'Penser qu\'il n\'écoute pas ou ne suit pas par manque de volonté.'
+      ]]
+    ], pdf: ['cartes'] },
+
     { id: 'tics', ic: '≋', titre: 'Tics et syndrome de Gilles de la Tourette', court: 'tics moteurs et vocaux', s: [
       ['Comprendre', [
         'Les tics sont involontaires : l\'élève peut parfois les retenir un moment, mais au prix d\'un grand effort et ils reviennent plus forts.',
