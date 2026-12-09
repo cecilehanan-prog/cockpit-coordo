@@ -663,7 +663,7 @@ function load() {
         fresh.journal = saved.journal || fresh.journal;
         fresh.archives = saved.archives || fresh.archives;
         fresh.segmentsRempl = saved.segmentsRempl || fresh.segmentsRempl;
-        fresh.renforts = saved.renforts || fresh.renforts; fresh.prisesOcc = saved.prisesOcc || fresh.prisesOcc; fresh.prisesRetirees = saved.prisesRetirees || {};
+        fresh.renforts = saved.renforts || fresh.renforts; if (saved.outils) fresh.outils = saved.outils; fresh.prisesOcc = saved.prisesOcc || fresh.prisesOcc; fresh.prisesRetirees = saved.prisesRetirees || {};
         fresh.pubApercu = saved.pubApercu || false; fresh.serveur = saved.serveur || fresh.serveur; fresh.evals = saved.evals || fresh.evals; fresh.evalsVues = saved.evalsVues || fresh.evalsVues; if (saved.questions) { fresh.questions = saved.questions; fresh.questionsAjoutees = saved.questionsAjoutees; }
         fresh.affConfirmees = saved.affConfirmees || fresh.affConfirmees; fresh.essVus = saved.essVus || fresh.essVus; fresh.prisesVues = saved.prisesVues || fresh.prisesVues; fresh.alertesAbs = saved.alertesAbs || fresh.alertesAbs; fresh.essRappels = saved.essRappels || fresh.essRappels; fresh.essNotif = saved.essNotif || fresh.essNotif; fresh.conseils = saved.conseils || fresh.conseils; fresh.datesEtab = saved.datesEtab || fresh.datesEtab; fresh.conseilsVus = saved.conseilsVus || fresh.conseilsVus; fresh.conseilsNotif = saved.conseilsNotif || fresh.conseilsNotif; // rappels d'ESS déjà envoyés
         fresh.absences = saved.absences || fresh.absences; // historique des absences : saisie de l'appli, conservée
@@ -1961,9 +1961,70 @@ function majCompteurRenforts() { const el = document.getElementById('nav-renfort
 // entrée « Renfort » du menu, juste sous « Absences AESH » (ajoutée par le code : l'index.html de l'appli Mac n'a pas à changer)
 const PICTO_RENFORT = '<svg class="pic" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="7" r="3"/><path d="M2.5 20v-1.2c0-3 2.5-5 5.5-5s5.5 2 5.5 5V20"/><circle cx="16" cy="8.5" r="2.3"/><path d="M15.5 13.9c2.8.2 5 2 5 4.6V20"/><path d="M19 2.5v5M16.5 5h5"/></svg>';
 function assurerMenuRenfort() {
+  assurerMenuOutils();
   if (document.querySelector('#nav a[href="#/renforts"]')) return; const abs = document.querySelector('#nav a[href="#/absences"]'); if (!abs) return;
   abs.insertAdjacentHTML('afterend', `<a href="#/renforts"><span class="ico">${PICTO_RENFORT}</span><span class="lib">Renfort <span class="pill bad" id="nav-renforts" style="display:none"></span></span></a>`);
 }
+/* ====================== FICHES OUTILS (09/12, Hanan) ======================
+   Fiches pour accompagner nos élèves (TSA, TDAH, dys…), lues par les collègues dans leur appli (equipe.html, lecture seule).
+   Version de base : js/outils-donnees.js (contenu général, aucune donnée d'élève). Dès que Hanan modifie une fiche ici, une copie
+   complète est gardée dans S.outils (synchro chiffrée) et publiée dans Firebase (membres/outils) : elle remplace la version de base chez les collègues. */
+const PICTO_OUTILS = '<svg class="pic" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M8.5 12.5l2 2 4-4.5"/><path d="M8.5 18h7"/></svg>';
+function assurerMenuOutils() {
+  if (document.querySelector('#nav a[href="#/outils"]')) return; const ref = document.querySelector('#nav a[href="#/ess"]') || document.querySelector('#nav a[href="#/absences"]'); if (!ref) return;
+  ref.insertAdjacentHTML('afterend', `<a href="#/outils"><span class="ico" style="color:#A8790A">${PICTO_OUTILS}</span><span class="lib">Fiches outils</span></a>`);
+}
+function chargerOutilsDefaut(fin) {
+  if (window.OUTILS_DEFAUT) return fin();
+  const essai = (src, sinon) => { const sc = document.createElement('script'); sc.src = src + '?v=' + Date.now(); sc.onload = fin; sc.onerror = sinon; document.body.appendChild(sc); };
+  essai('js/outils-donnees.js', () => essai('https://cecilehanan-prog.github.io/cockpit-coordo/js/outils-donnees.js', () => { $('#page').innerHTML = '<div class="card"><p>Les fiches de base n\'ont pas pu se charger (pas d\'internet ?). Réessaie dans un instant.</p></div>'; }));
+}
+const outilsCourants = () => S.outils && Array.isArray(S.outils.fiches) ? S.outils : JSON.parse(JSON.stringify(window.OUTILS_DEFAUT || { fiches: [], pdf: {} }));
+const outilsModifies = () => !!(S.outils && Array.isArray(S.outils.fiches));
+function assurerStyleOutils() { if (document.getElementById('style-outils')) return; document.head.insertAdjacentHTML('beforeend', `<style id="style-outils">
+.ot-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.ot-t{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:14px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-top:6px solid #A8790A;text-decoration:none;color:inherit;min-height:110px}
+.ot-t .ic{width:40px;height:40px;border-radius:10px;background:#A8790A;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px}.ot-t b{font-size:16px}.ot-t small{color:var(--muted,#666)}
+.ot-sec{border:1px solid var(--line,#ddd);border-left:6px solid #A8790A;border-radius:12px;padding:12px;margin-bottom:12px;background:var(--card,#fff)}.ot-sec.non{border-left-color:#2B2B2B}.ot-sec textarea{width:100%;min-height:150px;font:inherit;font-size:14.5px;line-height:1.45}
+.ot-sec input[type=text]{font-weight:700;font-size:15px;width:100%}@media (max-width:700px){.ot-grille{grid-template-columns:1fr 1fr}}</style>`); }
+function pageOutilsCockpit(id) {
+  if (!window.OUTILS_DEFAUT) { $('#page').innerHTML = '<div class="card muted">Chargement des fiches…</div>'; return chargerOutilsDefaut(() => pageOutilsCockpit(id)); }
+  assurerStyleOutils(); const O = outilsCourants();
+  if (id) return outilsEditer(id);
+  setTitle('Fiches outils', '<button class="btn" onclick="outilsNouvelle()">+ Nouvelle fiche</button>');
+  $('#page').innerHTML = `<div class="card" style="margin-bottom:14px;border-left:6px solid #A8790A"><b>Les collègues lisent ces fiches dans leur appli</b> (touche « Fiches outils »), sans pouvoir les modifier. Toi seule les modifies ici ; tes changements partent tout seuls (2 minutes environ, cockpit ouvert).
+    <div class="small muted" style="margin-top:6px">${outilsModifies() ? `Ta version est en ligne${S.outils.maj ? ' (modifiée le ' + new Date(S.outils.maj).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) + ')' : ''}. <button class="btn sm ghost" onclick="outilsToutRemettre()">Tout remettre à la version de base</button>` : 'Version de base (rédigée le 09/12/2026 à partir des connaissances récentes). Touche une fiche pour la modifier.'}</div></div>
+    <div class="ot-grille">${O.fiches.map(f => `<a class="ot-t" href="#/outils/${encodeURIComponent(f.id)}"><span class="ic">${esc(f.ic || '•')}</span><b>${esc(f.titre)}</b><small>${esc(f.court || '')}</small><small>${(f.s || []).length} rubriques · ${(f.s || []).reduce((t, x) => t + (x[1] || []).length, 0)} points</small></a>`).join('')}</div>
+    <div class="card" style="margin-top:14px"><b>À imprimer</b> <span class="small muted">(PDF communs, dans l'appli des collègues)</span><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${Object.values(O.pdf || {}).map(x => `<a class="btn sm" target="_blank" rel="noopener" href="https://cecilehanan-prog.github.io/cockpit-coordo/${esc(x.fichier)}">⎙ ${esc(x.titre)}</a>`).join('')}</div></div>`;
+}
+function outilsEditer(id) {
+  const O = outilsCourants(), f = O.fiches.find(x => x.id === decodeURIComponent(id)); if (!f) { location.hash = '#/outils'; return; }
+  const base = ((window.OUTILS_DEFAUT || {}).fiches || []).find(x => x.id === f.id), PDF = O.pdf || {};
+  setTitle('Fiche : ' + f.titre, '<a class="btn" href="#/outils">‹ Toutes les fiches</a>');
+  const sec = ([t, pts], i) => `<div class="ot-sec ${/ne surtout pas|à éviter/i.test(t) ? 'non' : ''}" data-i="${i}"><div style="display:flex;gap:8px;align-items:center"><input type="text" class="ot-st" value="${esc(t)}" aria-label="Titre de la rubrique"><button type="button" class="btn sm ghost" onclick="this.closest('.ot-sec').remove()">Retirer</button></div>
+    <textarea class="ot-sp" aria-label="Points, un par ligne">${esc((pts || []).join('\n'))}</textarea><div class="small muted">Un point par ligne.</div></div>`;
+  $('#page').innerHTML = `<div class="card" style="margin-bottom:12px"><div class="form-grid"><label class="f">Titre<input type="text" id="ot-titre" value="${esc(f.titre)}"></label><label class="f">Sous-titre<input type="text" id="ot-court" value="${esc(f.court || '')}"></label><label class="f">Pictogramme (1 ou 2 signes)<input type="text" id="ot-ic" maxlength="3" value="${esc(f.ic || '')}"></label></div></div>
+    <div id="ot-secs">${(f.s || []).map(sec).join('')}</div>
+    <button type="button" class="btn" onclick="document.getElementById('ot-secs').insertAdjacentHTML('beforeend', window.outilsSecVide())">+ Ajouter une rubrique</button>
+    <div class="card" style="margin-top:12px"><b>PDF à imprimer proposés avec cette fiche</b><div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:6px">${Object.entries(PDF).map(([k, x]) => `<label style="white-space:nowrap"><input type="checkbox" class="ot-pdf" value="${esc(k)}" ${(f.pdf || []).includes(k) ? 'checked' : ''}> ${esc(x.titre)}</label>`).join('')}</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn primary" onclick="outilsEnregistrer('${esc(f.id)}')">Enregistrer et envoyer aux collègues</button>${base ? `<button class="btn ghost" onclick="outilsRemettre('${esc(f.id)}')">Revenir à la version de base</button>` : ''}<button class="btn danger" style="margin-left:auto" onclick="outilsSupprimer('${esc(f.id)}')">Supprimer la fiche</button></div>`;
+  window.outilsSecVide = () => sec(['Nouvelle rubrique', []], Date.now());
+}
+const garderOutils = (O, texte) => { O.maj = new Date().toISOString(); S.outils = O; commit('outils', texte); };
+window.outilsEnregistrer = id => {
+  const O = outilsCourants(), f = O.fiches.find(x => x.id === id); if (!f) return;
+  const titre = ($('#ot-titre').value || '').trim(); if (!titre) { alert('Donne un titre à la fiche.'); return; }
+  f.titre = titre; f.court = ($('#ot-court').value || '').trim(); f.ic = ($('#ot-ic').value || '').trim();
+  f.s = [...document.querySelectorAll('#ot-secs .ot-sec')].map(d => [(d.querySelector('.ot-st').value || '').trim() || 'Rubrique', d.querySelector('.ot-sp').value.split('\n').map(x => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean)]);
+  f.pdf = [...document.querySelectorAll('.ot-pdf:checked')].map(x => x.value);
+  garderOutils(O, `Fiche outils « ${f.titre} » modifiée`); toast('Fiche enregistrée : elle part chez les collègues');
+};
+window.outilsNouvelle = () => modal(`<h2>Nouvelle fiche outils</h2><div class="form-grid"><label class="f wide">Titre<input type="text" name="titre" required placeholder="ex. Trouble de l'attention sans hyperactivité"></label><label class="f wide">Sous-titre<input type="text" name="court" placeholder="ex. en quelques mots"></label></div>`,
+  v => { const t = (v.titre || '').trim(); if (!t) { alert('Donne un titre.'); return false; } const O = outilsCourants(), id = 'f' + Date.now().toString(36);
+    O.fiches.push({ id, ic: '•', titre: t, court: (v.court || '').trim(), s: ['Comprendre', 'En classe', 'Entre deux cours et hors classe', 'Stress, crise : que faire', 'Matériel utile', 'À ne surtout pas faire'].map(x => [x, []]), pdf: [] });
+    garderOutils(O, `Fiche outils « ${t} » ajoutée`); setTimeout(() => { location.hash = '#/outils/' + id; }, 0); });
+window.outilsRemettre = id => modal(`<h2>Revenir à la version de base ?</h2><p>Tes changements sur cette fiche seront perdus.</p>`, () => { const O = outilsCourants(), b = (window.OUTILS_DEFAUT.fiches || []).find(x => x.id === id), i = O.fiches.findIndex(x => x.id === id); if (!b || i < 0) return; O.fiches[i] = JSON.parse(JSON.stringify(b)); garderOutils(O, `Fiche outils « ${b.titre} » remise à la version de base`); });
+window.outilsSupprimer = id => modal(`<h2>Supprimer cette fiche ?</h2><p>Elle disparaîtra aussi de l'appli des collègues.</p>`, () => { const O = outilsCourants(), f = O.fiches.find(x => x.id === id); O.fiches = O.fiches.filter(x => x.id !== id); garderOutils(O, `Fiche outils « ${f ? f.titre : id} » supprimée`); setTimeout(() => { location.hash = '#/outils'; }, 0); });
+window.outilsToutRemettre = () => modal(`<h2>Tout remettre à la version de base ?</h2><p>Toutes tes modifications des fiches outils seront perdues.</p>`, () => { delete S.outils; commit('outils', 'Fiches outils remises à la version de base'); });
 const finDeSemaine = iso => { const d = lundiDe(iso); d.setDate(d.getDate() + 4); return isoLocal(d); };
 window.demanderRenfort = (aid = '', rfId = '') => {
   const ex = rfId ? (S.renforts || []).find(x => x.id === rfId) : null, C = classesAvecEdt();
@@ -2189,7 +2250,7 @@ function pageDispositifs() {
 
 /* ====================== ROUTER ====================== */
 const routes = {
-  questions: pageQuestions, evals: pageEvals, urgences: pageUrgences, ess: pageEss, conseils: pageConseils, absences: pageAbsences, renforts: pageRenforts, relais: pageRelais, synthese: pageSynthese, planning: pagePlanning, classes: pageClasses, eleves: pageEleves, aesh: pageAesh,
+  questions: pageQuestions, evals: pageEvals, urgences: pageUrgences, ess: pageEss, conseils: pageConseils, absences: pageAbsences, renforts: pageRenforts, outils: () => pageOutilsCockpit(), relais: pageRelais, synthese: pageSynthese, planning: pagePlanning, classes: pageClasses, eleves: pageEleves, aesh: pageAesh,
   affectation: pageAffectation, dossiers: pageDossiers, archives: pageArchives, bibliotheque: pageBibliotheque, parametres: pageParametres, reperes: pageReperes, pps: pagePPS, 'synthese-aesh': pageSyntheseAesh, detail: pageDetail, alertes: pageAlertes, dispositifs: pageDispositifs
 };
 const view = { planning: 'classe', planningSite: '', elevesFilter: {}, sort: 'classe', aeshSite: '', classeSite: '', aeshFicheType: '', semaine: '', alerteCat: '' };
@@ -2264,6 +2325,7 @@ function rendre() {
   if (name === 'eleves' && id) { ficheEleve(id); bandeauEss(); return allerCible(); }
   if (name === 'aesh' && id) { ficheAesh(id); bandeauEss(); return allerCible(); }
   if (name === 'pps' && id) return pagePPSForm(id);
+  if (name === 'outils') { pageOutilsCockpit(id); return; }
   (routes[name] || pageSynthese)();
   bandeauEss(); page.scrollTop = 0; allerCible();
 }

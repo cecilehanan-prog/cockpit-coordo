@@ -48,6 +48,7 @@ h2 .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-righ
 .fiche{display:inline-block;margin-top:6px;color:var(--bleu);font-weight:600;text-decoration:none}@media (prefers-color-scheme:dark){.fiche{color:#7FB2CF}}
 </style></head><body><header id="h">Équipe AESH</header><main id="m"><div class="carte gris">Chargement…</div></main>
 <script src="js/sync-config.js"></script>
+<script src="js/outils-donnees.js?v=20261209o"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
@@ -156,7 +157,7 @@ function afficher() {
       <a class="touche" style="--t:#7B4FC0" href="${lienNav({ v: 'ds' })}"><span class="ti">✎</span><b>Demandes des profs</b><small>DS, évaluations${nD ? ' · ' + nD : ''}</small>${nD ? `<span class="nb">${nD}</span>` : ''}</a>
       <a class="touche" style="--t:#2F6FB3" href="fiches.html#e=${encodeURIComponent(E)}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a>
       <a class="touche" style="--t:${AG}" href="${lienNav({ v: 'ag' })}"><span class="ti">▦</span><b>Mon agenda</b><small>${agProchain()}</small>${agSemaine().length ? `<span class="nb">${agSemaine().length}</span>` : ''}</a>
-      <a class="touche" style="--t:${OUT}" href="${lienNav({ v: 'out' })}"><span class="ti">✿</span><b>Fiches outils</b><small>pour accompagner nos élèves · bientôt</small></a></div>
+      <a class="touche" style="--t:${OUT}" href="${lienNav({ v: 'out' })}"><span class="ti">✿</span><b>Fiches outils</b><small>pour accompagner nos élèves</small></a></div>
       <p class="evol">🌱 Notre application grandit avec nous : de nouvelles rubriques et des améliorations arrivent régulièrement, au fil de nos besoins et de nos idées.</p>${maj}`;
     return;
   }
@@ -267,22 +268,39 @@ function pageAgenda(h, N) {
   M.innerHTML = `${retour(MO ? { mo: '' } : { a: '' })}${MO ? `<div class="titre-sel" style="--t:${coul}"><b>${MOIS_L[+MO.slice(5, 7) - 1]} ${MO.slice(0, 4)}</b></div>` : ''}${L2.length ? L2.map(carteAg).join('') : `<div class="carte vide">${vide}</div>`}${maj}`;
 }
 
-/* 09/12 (Hanan) : FICHES OUTILS pour accompagner nos élèves. Coquille : les catégories sont prêtes, le contenu viendra avec la coordinatrice. */
+/* 09/12 (Hanan) : FICHES OUTILS pour accompagner nos élèves. Version de base : js/outils-donnees.js ; si la coordinatrice a modifié
+   les fiches dans le cockpit, sa version (publiée dans membres/outils) remplace la version de base. Lecture seule pour l'équipe. */
 const OUT = '#A8790A';
-const OUTILS = [
-  { id: 'lire', ic: '✎', t: 'Lire et écrire', s: 'prise de notes, lecture, copie' },
-  { id: 'att', ic: '◉', t: 'Attention et concentration', s: 'se mettre au travail, tenir' },
-  { id: 'orga', ic: '☷', t: 'Organisation et autonomie', s: 'cartable, agenda, consignes' },
-  { id: 'emo', ic: '♡', t: 'Émotions et comportement', s: 'apaiser, prévenir, réagir' },
-  { id: 'eval', ic: '✓', t: 'Évaluations et examens', s: 'tiers-temps, reformuler, lire' },
-  { id: 'trb', ic: '❖', t: 'Mieux connaître les troubles', s: 'dys, TDAH, TSA…' }
-];
+let OUTILS_PUB = null;
+async function chargerOutils() {
+  try { const c = window.COCKPIT_FIREBASE, r = await fetch('https://firestore.googleapis.com/v1/projects/' + c.projectId + '/databases/(default)/documents/enligne/' + encodeURIComponent(E) + '/membres/outils?key=' + c.apiKey, { cache: 'no-store' });
+    if (!r.ok) return; const t = (((await r.json()).fields || {}).outils || {}).stringValue; if (!t) return; OUTILS_PUB = JSON.parse(t); afficher(); } catch (e) {}
+}
+const outils = () => OUTILS_PUB && Array.isArray(OUTILS_PUB.fiches) ? OUTILS_PUB : (window.OUTILS_DEFAUT || { fiches: [], pdf: {} });
+const SEC_IC = ['💡', '🏫', '🚶', '🌬️', '🧰', '⛔'];
+const secIc = (t, i) => /ne surtout pas|à éviter|attention/i.test(t) ? '⛔' : /crise|stress/i.test(t) ? '🌬️' : /matériel/i.test(t) ? '🧰' : /deux cours|hors classe/i.test(t) ? '🚶' : /en classe/i.test(t) ? '🏫' : /comprendre/i.test(t) ? '💡' : SEC_IC[i % 6];
 function pageOutils(h, N) {
-  const C = N.get('c') || '', c = OUTILS.find(x => x.id === C);
-  if (c) { h.textContent = c.t; M.innerHTML = `${retour({ c: '' })}<div class="titre-sel" style="--t:${OUT}"><b>${c.ic} ${esc(c.t)}</b></div><div class="carte vide">🌱 Nos fiches arrivent bientôt dans cette rubrique.</div>`; return; }
+  const O = outils(), C = N.get('c') || '', SC = N.get('sec'), PDF = O.pdf || {};
+  const lienPdf = k => PDF[k] ? `<a class="touche" style="--t:${OUT};min-height:110px" href="${esc(PDF[k].fichier)}" target="_blank" rel="noopener"><span class="ti">⎙</span><b>${esc(PDF[k].titre)}</b><small>PDF à imprimer</small></a>` : '';
+  if (C === 'imprimer') { h.textContent = 'À imprimer';
+    M.innerHTML = `${retour({ c: '' })}<p class="gris" style="margin:0 0 10px">Nos outils à imprimer, découper et plastifier. Nous les choisissons avec l'élève.</p><div class="touches">${Object.keys(PDF).map(lienPdf).join('')}</div>`; return; }
+  const f = (O.fiches || []).find(x => x.id === C);
+  if (f) {
+    const S2 = f.s || [];
+    if (SC != null && S2[+SC]) { const [t, pts] = S2[+SC], non = secIc(t, +SC) === '⛔';
+      h.textContent = f.titre;
+      M.innerHTML = `${retour({ sec: '' })}<div class="titre-sel" style="--t:${non ? '#2B2B2B' : OUT}"><b>${secIc(t, +SC)} ${esc(t)}</b></div>${(pts || []).map(x => `<div class="carte" style="--bord:${non ? '#2B2B2B' : OUT};font-size:16.5px">${non ? '⛔ ' : ''}${esc(x)}</div>`).join('') || '<div class="carte vide">Rien pour l\'instant.</div>'}
+        <div class="btns" style="margin-top:6px">${+SC > 0 ? `<a class="retour" style="flex:1" href="${lienNav({ sec: String(+SC - 1) })}">‹ ${esc(S2[+SC - 1][0])}</a>` : '<span style="flex:1"></span>'}${+SC < S2.length - 1 ? `<a class="retour" style="flex:1;text-align:right" href="${lienNav({ sec: String(+SC + 1) })}">${esc(S2[+SC + 1][0])} ›</a>` : ''}</div>`; return; }
+    h.textContent = f.titre;
+    M.innerHTML = `${retour({ c: '', sec: '' })}<div class="titre-sel" style="--t:${OUT}"><b>${esc(f.ic || '')} ${esc(f.titre)}</b><div style="font-size:14px;font-weight:400;opacity:.9">${esc(f.court || '')}</div></div>
+      <div class="touches">${S2.map(([t, pts], i) => { const non = secIc(t, i) === '⛔'; return `<a class="touche" style="--t:${non ? '#2B2B2B' : OUT};min-height:110px" href="${lienNav({ sec: String(i) })}"><span class="ti">${secIc(t, i)}</span><b>${esc(t)}</b><small>${(pts || []).length} point${(pts || []).length > 1 ? 's' : ''}</small></a>`; }).join('')}</div>
+      ${(f.pdf || []).filter(k => PDF[k]).length ? `<h2>À imprimer</h2><div class="touches">${f.pdf.map(lienPdf).join('')}</div>` : ''}`; return;
+  }
   h.textContent = 'Fiches outils';
-  M.innerHTML = `${retour({ v: '', c: '' })}<p class="gris" style="margin:0 0 10px">Des fiches pratiques pour accompagner nos élèves au quotidien. Nous les construisons ensemble : elles arrivent bientôt.</p>
-    <div class="touches">${OUTILS.map(x => `<a class="touche" style="--t:${OUT};min-height:130px" href="${lienNav({ c: x.id })}"><span class="ti">${x.ic}</span><b>${esc(x.t)}</b><small>${esc(x.s)} · bientôt</small></a>`).join('')}</div>`;
+  M.innerHTML = `${retour({ v: '', c: '', sec: '' })}<p class="gris" style="margin:0 0 10px">Des pistes concrètes pour accompagner nos élèves en classe et en dehors. Le PPS ou le PAP et l'élève lui-même passent toujours en premier.</p>
+    <div class="touches">${(O.fiches || []).map(x => `<a class="touche" style="--t:${OUT};min-height:130px" href="${lienNav({ c: x.id })}"><span class="ti">${esc(x.ic || '•')}</span><b>${esc(x.titre)}</b><small>${esc(x.court || '')}</small></a>`).join('')}
+    <a class="touche" style="--t:#5A4106;min-height:130px" href="${lienNav({ c: 'imprimer' })}"><span class="ti">⎙</span><b>À imprimer</b><small>cartes, échelle des émotions, pause…</small></a></div>
+    <p class="gris" style="text-align:center;margin-top:14px">Fiches tenues à jour par la coordinatrice${OUTILS_PUB && OUTILS_PUB.maj ? ' · ' + new Date(OUTILS_PUB.maj).toLocaleDateString('fr-FR') : ''}.</p>`;
 }
 
 function pageMes(h, N, titre) {
@@ -332,6 +350,6 @@ else {
     moi = s.data(); Object.keys(envoyes).forEach(k => { const d = (moi.demandes || []).find(x => 'd' + x.id === k); if (!d || d.positionne === (envoyes[k] === 'candidat')) delete envoyes[k]; }); garder(); afficher();
   }, () => { M.innerHTML = '<div class="carte"><p class="err">Ce lien ne marche pas.</p><p class="gris">Demande ton lien à la coordinatrice.</p></div>'; });
   R.collection('prises').onSnapshot(q => { prises = {}; q.forEach(d => { prises[d.id] = d.data(); }); afficher(); }, () => {});
-  setInterval(afficher, 60000); prenomsFiches();
+  setInterval(afficher, 60000); prenomsFiches(); chargerOutils();
 }
 </script></body></html>
