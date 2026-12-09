@@ -2930,6 +2930,10 @@ window.terminerRemplacement = async aeshId => {
 };
 /* Retour automatique : une AESH en arrêt ou en congés redevient « Actif » le lendemain de sa date de fin d'absence. */
 function verifierRetours() {
+  // 09/12 : pas de réintégration automatique (ni de sortie notée) tant que cet appareil n'a pas reçu la dernière version en ligne.
+  // Sinon un appareil resté en veille (iMac) réintégrait une AESH dont l'absence venait d'être prolongée sur un autre (iPhone),
+  // et ce retour automatique l'emportait à la réunion des deux versions (cas de Cathy). Relancé dès que la synchro est à jour.
+  if (localStorage.getItem('cockpit-sync-cle') && !(window.cockpitSyncAJour && window.cockpitSyncAJour())) return 0;
   const auj = aujourdhui(); const revenues = [];
   const sorties = S.aesh.filter(a => sortieAesh(a) && a.sortieNotee !== a.dateSortie);
   sorties.forEach(a => { a.sortieNotee = a.dateSortie; log('aesh', `${a.nom} ne fait plus partie de l'équipe AESH depuis le ${frDate(a.dateSortie)} (fiche et historique gardés, dans « AESH » › « Anciennes AESH »)`); });
@@ -3220,7 +3224,7 @@ function appliquerSyncEnAttente() {
   S = migrate(syncEnAttente.recu); syncEnAttente = null; verifierRetours(); render();
 }
 document.addEventListener('focusout', () => setTimeout(appliquerSyncEnAttente, 50));
-window.cockpitSync = { cle: KEY, appliquer: d => {
+window.cockpitSync = { cle: KEY, apresSynchro: () => { if (!editionEnCours()) verifierRetours(); }, appliquer: d => {
   const recu = migrate(garderRetraits(d)); const fus = DOUBLONS_FUSIONNES.slice();
   if (fus.length) { recu.journal.unshift({ date: new Date().toISOString(), type: 'eleve', texte: 'Doublons fusionnés : ' + fus.join(', ') }); recu._savedAt = new Date().toISOString(); }
   if (editionEnCours()) { // la page reste telle quelle pendant la saisie

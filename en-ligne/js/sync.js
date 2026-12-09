@@ -24,12 +24,19 @@
 'use strict';
 const CFG = window.COCKPIT_FIREBASE;
 const APP = () => window.cockpitSync; // fourni par app.js : { cle, appliquer(d) }
+// 09/12 : cet appareil a-t-il la dernière version en ligne ? (sinon le cockpit n'applique pas ses changements automatiques :
+// retour d'absence, sortie de l'équipe). Faux après une mise en veille, une coupure réseau ou un retour sur l'appli, jusqu'à la
+// prochaine vérification réussie (refaite toutes les 4 minutes). Appareil non relié à la synchro : toujours vrai.
+let perduA = Date.now();
+window.cockpitSyncAJour = () => !localStorage.getItem('cockpit-sync-cle') || (etat === 'ok' && dernierOK > perduA && Date.now() - dernierOK < 6 * 60000 && !document.hidden);
+document.addEventListener('visibilitychange', () => { if (document.hidden) perduA = Date.now(); });
+addEventListener('offline', () => { perduA = Date.now(); });
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const L = { cle: 'cockpit-sync-cle', sel: 'cockpit-sync-sel', vu: 'cockpit-sync-vu2', base: 'cockpit-sync-base2',
   copie: 'cockpit-pas-v1-copie-avant-synchro', copie2: 'cockpit-pas-v1-copie-avant-v2' };
 const DOC = 'etat-v2', ANCIEN = 'etat', ANCIEN_SAUVE = 'etat-ancien', PAUSE = 'en-pause-mettre-a-jour';
 const ITER = 600000;
-const VERSION = '2026-12-09b'; // affichée dans la fenêtre Synchro : permet de vérifier que l'appareil a la dernière version
+const VERSION = '2026-12-09c'; // affichée dans la fenêtre Synchro : permet de vérifier que l'appareil a la dernière version
 let distant = null; // { appareil, savedAt } du dernier bloc vu en ligne
 // journal de la synchro (visible dans la fenêtre Synchro, gardé sur l'appareil) : dit exactement où ça en est
 let etape = '';
@@ -159,7 +166,7 @@ function ancienRegle() { // l'appareil a été mis à jour depuis : il apparaît
 }
 function dire(e, m) {
   ancienRegle();
-  if (e === 'ok') { echecs = 0; clearTimeout(relanceMinu); relanceMinu = 0; dernierOK = Date.now(); }
+  if (e === 'ok') { echecs = 0; clearTimeout(relanceMinu); relanceMinu = 0; dernierOK = Date.now(); setTimeout(() => { try { APP() && APP().apresSynchro && APP().apresSynchro(); } catch (x) { console.warn(x); } }, 0); }
   etat = e; if (m != null) message = m;
   const t = { off: 'Synchro : non connectée', attente: 'Synchro : à configurer', cours: 'Synchro : en cours…', ok: 'Synchro : ✓ à jour', hors: 'Synchro : hors ligne', err: 'Synchro : ⚠ à vérifier' }[e];
   const b = document.getElementById('sync-pill'); if (b) { b.textContent = t; b.dataset.etat = e; }
@@ -551,7 +558,7 @@ addEventListener('focus', () => auRetour("retour sur l'appli"));
 addEventListener('pageshow', () => auRetour('page réaffichée'));
 let tic = Date.now();
 setInterval(() => { const n = Date.now(), dort = n - tic > 90000; tic = n; // l'ordinateur s'est mis en veille : les minuteries étaient arrêtées
-  if (dort) { echecs = 0; verifier("réveil de l'appareil", true); }
+  if (dort) { perduA = n; echecs = 0; verifier("réveil de l'appareil", true); }
   else if (n - derniereVerif > 4 * 60000 && !relanceMinu) verifier('contrôle régulier', etat === 'err');
 }, 15000);
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
