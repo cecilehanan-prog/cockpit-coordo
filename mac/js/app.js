@@ -623,6 +623,48 @@ window.editSuivis = id => {
     commit('eleve', `${e.nom} ${e.prenom} : suivis médicaux modifiés`);
   });
 };
+/* ---- 09/12 (Hanan) : « À savoir » complété par la coordinatrice ----
+   Ce qu'on sait d'un élève et qui n'est pas écrit dans le GEVASCO (ex. profil connu TSA), pour que les collègues qui le prennent
+   en charge soient informées. SEULE la coordinatrice écrit (dans Cockpit) ; les collègues le lisent dans la fiche élève en ligne
+   (fiches.html, chiffrée avec le code d'équipe), sans pouvoir le modifier. Jamais dans GitHub, jamais en clair dans Firebase.
+   e.aSavoir = { profils: [id des Fiches outils], autre, texte, aide, eviter, maj }
+   e.outilsDocs = [{ id, source }] : profils écrits noir sur blanc dans le GEVASCO, le PPS ou un bilan (fichier « Importer une mise à jour »,
+   champ outilsDocs) : rattachés directement aux Fiches outils. Les profils seulement pressentis sont d'abord soumis à Hanan. */
+const PROFILS_CONNUS = [['tsa', 'Autisme (TSA)'], ['tdah', 'TDAH'], ['dyslexie', 'Dyslexie / dysorthographie'], ['dyscalculie', 'Dyscalculie'], ['dyspraxie', 'Dyspraxie (TDC) / dysgraphie'], ['tdl', 'Dysphasie (TDL)'],
+  ['caa', 'Non-verbal ou peu verbal'], ['anxiete', 'Anxiété / phobie scolaire'], ['tdi', 'Trouble du développement intellectuel'], ['hpi', 'Haut potentiel (HPI)'], ['sourd', 'Sourd ou malentendant'], ['malvoyant', 'Aveugle ou malvoyant'],
+  ['chronique', 'Épilepsie / maladie chronique'], ['tics', 'Tics / Gilles de la Tourette']];
+const profilTitre = id => (PROFILS_CONNUS.find(p => p[0] === id) || [id, id])[1];
+const aSavoirVide = a => !a || !((a.profils || []).length || a.autre || a.texte || a.aide || a.eviter);
+// Fiches outils à ouvrir depuis la fiche de l'élève : profils écrits dans les documents + profils ajoutés par la coordinatrice
+const outilsEleve = e => [...new Set([...(e.outilsDocs || []).map(x => x.id), ...((e.aSavoir || {}).profils || [])])].filter(id => PROFILS_CONNUS.some(p => p[0] === id));
+function carteASavoir(e) {
+  const a = e.aSavoir || {}, vide = aSavoirVide(e.aSavoir), docs = (e.outilsDocs || []).filter(x => PROFILS_CONNUS.some(p => p[0] === x.id));
+  const bloc = (t, v, ic) => v ? `<div style="margin-top:8px"><b class="small">${ic} ${t}</b><div style="white-space:pre-line;margin-top:2px">${esc(v)}</div></div>` : '';
+  return `<div class="card" style="margin-top:14px;border-left:5px solid #8FB8DE"><h2>À savoir <span class="small muted">complété par toi, lu par les collègues</span> <button class="btn sm no-print" style="float:right" onclick="editASavoir('${e.id}')">${vide ? 'Compléter' : 'Modifier'}</button></h2>
+    ${vide ? '<div class="muted small">Rien de noté. Ex. : un profil connu qui n\'est pas écrit dans le GEVASCO, ce qui l\'aide, ce qu\'il faut éviter.</div>' : `
+    ${(a.profils || []).length || a.autre ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${(a.profils || []).map(p => `<span class="chip" style="cursor:default;background:#E3EEF8;color:#24507A">${esc(profilTitre(p))}</span>`).join('')}${a.autre ? `<span class="chip" style="cursor:default;background:#E3EEF8;color:#24507A">${esc(a.autre)}</span>` : ''}</div>` : ''}
+    ${bloc('À savoir', a.texte, '💡')}${bloc('Ce qui l\'aide', a.aide, '✓')}${bloc('À éviter', a.eviter, '⛔')}`}
+    ${docs.length ? `<div style="margin-top:10px"><b class="small">📄 Écrit dans les documents (rattaché aux Fiches outils)</b><div style="margin-top:4px">${docs.map(x => `<span class="chip" style="cursor:default;background:#E3EEF8;color:#24507A" title="${esc(x.source || '')}">${esc(profilTitre(x.id))}</span> <span class="small muted">${esc(x.source || '')}</span>`).join('<br>')}</div></div>` : ''}
+    <p class="small muted" style="margin:10px 0 0">Apparaît dans la fiche élève en ligne des collègues (chiffrée avec le code d'équipe), dans un cadre « À savoir, transmis par la coordinatrice »${a.maj ? ', mis à jour le ' + new Date(a.maj).toLocaleDateString('fr-FR') : ''}. Les collègues ne peuvent pas le modifier.</p></div>`;
+}
+window.editASavoir = id => {
+  const e = eleve(id), a = e.aSavoir || {}, P0 = new Set(a.profils || []);
+  modal(`<h2>À savoir — ${esc(e.prenom)} ${esc(e.nom)} (${esc(e.classe || '')})</h2>
+    <p class="small muted" style="margin:0 0 10px">Ce que tu sais de l'élève et qui n'est pas écrit dans le GEVASCO. Les collègues le liront dans la fiche élève ; elles ne peuvent pas le modifier.</p>
+    ${(e.outilsDocs || []).length ? `<div class="small" style="font-weight:600;margin-bottom:4px">Écrit dans les documents</div><div style="margin-bottom:10px">${e.outilsDocs.map((x, i) => `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="d_${i}" checked> ${esc(profilTitre(x.id))} <span class="muted">${esc(x.source || '')}</span></label>`).join('')}<div class="small muted">Décoche pour retirer un rattachement.</div></div>` : ''}
+    <div class="small" style="font-weight:600;margin-bottom:4px">Profil connu (ajouté par toi)</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px;margin-bottom:8px">${PROFILS_CONNUS.map(([k, t]) => `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="p_${k}"${P0.has(k) ? ' checked' : ''}> ${esc(t)}</label>`).join('')}</div>
+    <div class="form-grid">
+    <label class="f wide">Autre profil connu (facultatif)<input name="autre" value="${esc(a.autre || '')}" placeholder="ex. : trouble de l'attachement"></label>
+    <label class="f wide">💡 À savoir<textarea name="texte" rows="3" placeholder="ex. : TSA connu de la famille, pas écrit dans le GEVASCO. Prévenir avant tout changement.">${esc(a.texte || '')}</textarea></label>
+    <label class="f wide">✓ Ce qui l'aide<textarea name="aide" rows="3">${esc(a.aide || '')}</textarea></label>
+    <label class="f wide">⛔ À éviter<textarea name="eviter" rows="3">${esc(a.eviter || '')}</textarea></label></div>`, d => {
+    const n = { profils: PROFILS_CONNUS.map(p => p[0]).filter(k => d['p_' + k]), autre: String(d.autre || '').trim(), texte: String(d.texte || '').trim(), aide: String(d.aide || '').trim(), eviter: String(d.eviter || '').trim() };
+    if (aSavoirVide(n)) delete e.aSavoir; else e.aSavoir = { ...n, maj: new Date().toISOString() };
+    if (e.outilsDocs) { e.outilsDocs = e.outilsDocs.filter((x, i) => d['d_' + i]); if (!e.outilsDocs.length) delete e.outilsDocs; }
+    commit('eleve', `${e.nom} ${e.prenom} : « À savoir » modifié`);
+  });
+};
 // Fusion d'un import : ajoute les suivis absents, complète le détail / la source d'un suivi de même nom ; ne supprime rien.
 const nomSuivi = n => nrmNom(n);
 function fusionSuivis(e, L) { e.suivis = e.suivis || []; const ch = [];
@@ -672,7 +714,7 @@ function load() {
         if (saved.regles) fresh.regles = saved.regles;
         (saved.aesh || []).forEach(sa => { const fa = fresh.aesh.find(x => x.id === sa.id); if (fa) ['statut', 'absenceDebut', 'absenceFin'].forEach(k => { if (sa[k] !== undefined) fa[k] = sa[k]; }); /* l'état d'absence appartient à l'appli (saisi par Cécile) : jamais réimposé par les données de référence */ if (fa && sa.souhaits) fa.souhaits = sa.souhaits; if (fa && sa.dispositif !== undefined) fa.dispositif = sa.dispositif; if (fa && sa.hs) fa.hs = (fa.hs && (fa.hs.rev || 0) > (sa.hs.rev || 0)) ? { ...sa.hs, autorise: fa.hs.autorise, depuis: fa.hs.depuis, rev: fa.hs.rev } : sa.hs; /* réglage du dépassement renouvelé dans les données (rev plus récente) : on le reprend, mais on garde les mouvements saisis */ });
         (saved.eleves || []).forEach(se => { const fe = fresh.eleves.find(x => x.id === se.id); if (!fe) return;
-          ['manuel', 'auto', 'profil', 'statutManuel', 'suivis'].forEach(k => { if (se[k] !== undefined) fe[k] = se[k]; });
+          ['manuel', 'auto', 'profil', 'statutManuel', 'suivis', 'aSavoir', 'outilsDocs'].forEach(k => { if (se[k] !== undefined) fe[k] = se[k]; });
           Object.keys(se.manuel || {}).forEach(c => { fe[c] = se[c]; }); if (se.statutManuel) fe.statut = se.statut; });
         S = migrate(fresh);
         window.__dataJustRefreshed = true;
@@ -2747,7 +2789,7 @@ function ficheEleve(id) {
     return `<div class="card" style="margin-top:14px"><h2>Aménagements PPS retenus <span class="small muted">niveau ${e.niveau} · ${sum.reduce((s, x) => s + x.items.length, 0)} items</span> <a class="btn sm no-print" style="float:right" href="#/pps/${id}">Modifier</a></h2>
     ${m && m.aeshType ? `<p class="small" style="margin:0 0 8px"><b>Aide humaine :</b> ${esc(m.aeshType)}${m.aeshHeures ? ' · ' + esc(m.aeshHeures) + ' h' : ''}${m.aeshPct ? ' · ' + esc(m.aeshPct) + ' %' : ''}${m.aeshActivites.length ? ' · ' + m.aeshActivites.length + ' activités prescrites' : ''}</p>` : ''}
     <div class="pps-sum">${sum.map(s => `<div><h3>${esc(s.titre)}</h3><ul>${s.items.map(i => `<li>${esc(i)}</li>`).join('')}${s.autre ? `<li><i>${esc(s.autre)}</i></li>` : ''}</ul></div>`).join('')}</div></div>`; })()}
-  ${carteDecisions(e)}${carteProfil(e)}${carteSuivis(e)}${carteDocuments(e)}
+  ${carteDecisions(e)}${carteASavoir(e)}${carteProfil(e)}${carteSuivis(e)}${carteDocuments(e)}
   <div class="grid g2" style="margin-top:14px">
    <div class="card"><h2>Emploi du temps d'accompagnement <button class="btn sm no-print" style="float:right" onclick="editCreneau(null,{eleveId:'${id}',aeshId:'${affs[0]?.aeshId || ''}'})">+ Créneau</button></h2>${(() => { const cf = chevauchements().filter(x => x.type === 'eleve' && x.id === id); const cfIds = new Set(cf.flatMap(x => [x.a.id, x.b.id]));
     return (cf.length ? `<div class="small" style="color:var(--bad);margin-bottom:6px">⚠ ${cf.length} chevauchement${cf.length > 1 ? 's' : ''} d'horaires (deux AESH prévues en même temps).</div>` : '') + (bl.length ? weekGrid(bl, true, 'editCreneau', cfIds) : '<div class="empty">Aucun créneau planifié.</div>'); })()}
@@ -3287,8 +3329,8 @@ window.importEdtAesh = file => { if (!file) return; const r = new FileReader(); 
       <label class="f">AESH dans le cockpit<select name="a${i}">${optA(aId)}</select></label>${aId ? '' : `<div class="small" style="color:var(--warn)">${ca.length ? 'plusieurs AESH possibles' : 'AESH non trouvée'} : choisis-la</div>`}
       <table class="t compact" style="margin-top:8px"><thead><tr><th>Dans le fichier</th><th>Élève dans le cockpit</th><th class="num">Heures</th></tr></thead><tbody>${lignes}</tbody></table>
       <div class="small muted">${x.creneaux.length} créneaux${x.note ? ' · ' + esc(x.note) : ''}</div></div>`; }).join('');
-  const LIB_CHAMPS = { cours: 'Emploi du temps de la classe', coursMaj: 'EDT de classe reçu le', notifDebut: 'Début notification', notifFin: 'Fin notification', gevasco: 'GEVASCO (validité)', gevascoDate: 'Dernière réunion GEVASCO', heures: "Heures à couvrir", statut: 'Statut du dossier' };
-  const valTxt = (k, v) => Array.isArray(v) ? (v.length ? v.length + ' cours' : '—') : v == null || v === '' ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? frDate(v) : k === 'heures' ? hf(v) : esc(v);
+  const LIB_CHAMPS = { cours: 'Emploi du temps de la classe', coursMaj: 'EDT de classe reçu le', notifDebut: 'Début notification', notifFin: 'Fin notification', gevasco: 'GEVASCO (validité)', gevascoDate: 'Dernière réunion GEVASCO', heures: "Heures à couvrir", statut: 'Statut du dossier', outilsDocs: 'Fiches outils (profil écrit dans les documents)', aSavoir: 'À savoir (profil connu de la coordinatrice)' };
+  const valTxt = (k, v) => k === 'aSavoir' && v && typeof v === 'object' ? esc(((v.profils || []).map(profilTitre).concat(v.texte ? [v.texte] : [])).join(' · ') || '—') : k === 'outilsDocs' && Array.isArray(v) ? (v.length ? v.map(x => esc(profilTitre(x.id))).join(', ') : '—') : Array.isArray(v) ? (v.length ? v.length + ' cours' : '—') : v == null || v === '' ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? frDate(v) : k === 'heures' ? hf(v) : esc(v);
   const blocsE = d.eleves.length ? `<div class="card" style="margin:10px 0"><h3 style="margin:0 0 6px">Fiches élèves</h3><table class="t compact"><thead><tr><th>Dans le fichier</th><th>Élève dans le cockpit</th><th>Changements</th></tr></thead><tbody>${d.eleves.map((x, i) => { const ce = trouverEleve(x.eleve, x.classe); const e0 = ce.length === 1 ? ce[0] : null;
       const nv = x.nouveau && !ce.length;
       return `<tr><td><b>${esc(x.eleve)}</b>${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ''}</td><td><select name="fe${i}">${x.nouveau ? `<option value="__nouveau" ${nv ? 'selected' : ''}>➕ Créer la fiche (${esc(x.nouveau.classe || '')})</option>` : ''}${optE(e0 && !nv ? e0.id : '').replace(nv ? ' selected' : '\u0000', '')}</select>${e0 || nv ? '' : `<div class="small" style="color:var(--warn)">${ce.length ? 'plusieurs élèves possibles' : 'élève non trouvé'} : choisis-le</div>`}${nv ? '<div class="small muted">nouvel élève : la fiche sera créée</div>' : ''}</td><td class="small">${Object.entries(x.champs || {}).map(([k, v]) => `<label style="display:block"><input type="checkbox" name="fc${i}_${k}" checked> ${esc(LIB_CHAMPS[k] || k)} : ${e0 ? valTxt(k, e0[k]) + ' → ' : ''}<b>${valTxt(k, v)}</b></label>`).join('')}${Array.isArray(x.suivis) && x.suivis.length ? `<label style="display:block"><input type="checkbox" name="fs${i}" checked> Suivis médicaux : ${x.suivis.map(su => { const deja = e0 && (e0.suivis || []).some(y => nrmNom(y.nom) === nrmNom(su.nom)); return `<b>${esc(su.nom)}</b>${su.detail ? ' (' + esc(su.detail) + ')' : ''}${deja ? ' <span class="muted">déjà noté</span>' : ''}`; }).join(', ')}</label>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '';
@@ -3330,7 +3372,13 @@ function appliquerEdtAesh(f) {
     const af = S.affectations.find(y => y.aeshId === aId && y.eleveId === eid); if (af) { af.heures = h; af.aConfirmer = false; } else S.affectations.push({ eleveId: eid, aeshId: aId, heures: h, aConfirmer: false });
     resume.push(`${a.nom} ajoutée à ${e.nom} ${e.prenom} (${hf(h)})`); });
   d.eleves.forEach((x, i) => { const e = eleve(f['fe' + i]); if (!e) return; const ch = [];
-    Object.entries(x.champs || {}).forEach(([k, v]) => { if (!f['fc' + i + '_' + k]) return; const old = e[k]; const txt = y => y != null && typeof y === 'object' ? JSON.stringify(y) : String(y ?? ''); if (txt(old) === txt(v)) return; e[k] = v; if (Array.isArray(v)) { ch.push(`${k === "cours" ? "emploi du temps de la classe" : k} : ${v.length} cours`); return; } if (CHAMPS_DOSSIER.includes(k)) { (e.manuel = e.manuel || {})[k] = true; if (e.auto) delete e.auto[k]; } if (k === 'statut') e.statutManuel = true; ch.push(`${k} ${old ?? '—'} → ${v ?? '—'}`); });
+    Object.entries(x.champs || {}).forEach(([k, v]) => { if (!f['fc' + i + '_' + k]) return;
+      // 09/12 : profils écrits dans les documents → ajoutés aux rattachements existants (rien n'est retiré, réimport = aucun changement)
+      if (k === 'outilsDocs') { const av = e.outilsDocs || [], aj = (Array.isArray(v) ? v : []).filter(y => y && y.id && !av.some(z => z.id === y.id)); if (aj.length) { e.outilsDocs = av.concat(aj.map(y => ({ id: y.id, source: y.source || '' }))); ch.push('Fiches outils : ' + aj.map(y => profilTitre(y.id)).join(', ')); } return; }
+      // « À savoir » : profils ajoutés aux siens, textes seulement s'ils sont vides (on n'écrase jamais ce que Hanan a écrit)
+      if (k === 'aSavoir') { if (!v || typeof v !== 'object') return; const a = e.aSavoir || { profils: [] }, aj = (v.profils || []).filter(y => !(a.profils || []).includes(y)); let m = aj.length > 0; a.profils = (a.profils || []).concat(aj);
+        ['autre', 'texte', 'aide', 'eviter'].forEach(c => { if (v[c] && !a[c]) { a[c] = v[c]; m = true; } }); if (m) { a.maj = new Date().toISOString(); e.aSavoir = a; ch.push('À savoir : ' + (aj.map(profilTitre).join(', ') || 'texte ajouté')); } return; }
+      const old = e[k]; const txt = y => y != null && typeof y === 'object' ? JSON.stringify(y) : String(y ?? ''); if (txt(old) === txt(v)) return; e[k] = v; if (Array.isArray(v)) { ch.push(`${k === "cours" ? "emploi du temps de la classe" : k} : ${v.length} cours`); return; } if (CHAMPS_DOSSIER.includes(k)) { (e.manuel = e.manuel || {})[k] = true; if (e.auto) delete e.auto[k]; } if (k === 'statut') e.statutManuel = true; ch.push(`${k} ${old ?? '—'} → ${v ?? '—'}`); });
     if (ch.length && x.champs && x.champs.notifFin && !x.champs.statut && e.statutManuel && isPending(e)) e.statutManuel = false;
     const chS = Array.isArray(x.suivis) && f['fs' + i] ? fusionSuivis(e, x.suivis) : [];
     if (ch.length || chS.length) { log('eleve', `${e.nom} ${e.prenom} : ${ch.concat(chS.map(t => 'suivi ' + t)).join(', ')} (mise à jour préparée)`); resume.push(`${e.nom} ${e.prenom} : ${[ch.length ? `${ch.length} champ${ch.length > 1 ? 's' : ''} mis à jour` : '', chS.length ? `${chS.length} suivi${chS.length > 1 ? 's' : ''} médica${chS.length > 1 ? 'ux' : 'l'} ajouté${chS.length > 1 ? 's' : ''} ou complété${chS.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ')}`); } });
@@ -3867,5 +3915,5 @@ if (window.__dataJustRefreshed) { save(); setTimeout(() => toast('Données mises
   setTimeout(verifier, 2500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) verifier(); });
 })();
-window.PAS = { get state() { return S; }, save, render, numeroter: () => numeroterFiches(S), ficheConcernee: e => ficheConcernee(S, e), quinzaineDe, dureeUnique, chevauchements, apercu: apercuEleve, libDisp, sansNomEleve, ppsSummary };
+window.PAS = { get state() { return S; }, save, render, numeroter: () => numeroterFiches(S), ficheConcernee: e => ficheConcernee(S, e), quinzaineDe, dureeUnique, chevauchements, apercu: apercuEleve, profilsConnus: PROFILS_CONNUS, outilsEleve, libDisp, sansNomEleve, ppsSummary };
 })();
