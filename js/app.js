@@ -2929,7 +2929,26 @@ window.terminerRemplacement = async aeshId => {
   commit('aesh', `Remplacements terminés pour ${a.nom}${n ? ' (archivés : ' + n + ' créneau' + (n > 1 ? 'x' : '') + ')' : ''}`);
 };
 /* Retour automatique : une AESH en arrêt ou en congés redevient « Actif » le lendemain de sa date de fin d'absence. */
+/* 09/12 (Cathy) : à l'ouverture, un appareil resté fermé (iMac) avait encore l'ancienne date de fin : il réintégrait l'AESH AVANT
+   de recevoir la prolongation saisie sur l'iPhone, et la synchro gardait « Actif » + la nouvelle date. Désormais :
+   1) si la synchro est réglée sur cet appareil, on attend la première réception (au plus 10 min) avant toute réintégration ;
+   2) une AESH « Actif » qui garde une date de fin à venir, avec son absence close à cette même date, est remise en absence. */
+const T0_RETOURS = Date.now(); let syncRecue = false;
+const syncReglee = () => { try { return !!localStorage.getItem('cockpit-sync-cle'); } catch (e) { return false; } };
+function reparerProlongations() {
+  const auj = aujourdhui(); let n = 0;
+  S.aesh.forEach(a => { if (sortieAesh(a) || absente(a) || !a.absenceFin || a.absenceFin < auj) return;
+    const ab = (S.absences || []).filter(x => x.aeshId === a.id && x.fin === a.absenceFin && x.motif && x.motif !== 'Actif').pop(); if (!ab) return;
+    (S.absences || []).forEach(x => { if (x.aeshId === a.id && x !== ab) x.ouvert = false; });
+    ab.ouvert = true; a.statut = ab.motif; a.absenceDebut = ab.debut || a.absenceDebut || null; n++;
+    log('aesh', `${a.nom} : absence (${String(ab.motif).toLowerCase()}) remise jusqu'au ${frDate(a.absenceFin)} (réintégration faite trop tôt par un appareil qui n'avait pas encore reçu la prolongation)`); });
+  if (n) save();
+  return n;
+}
+window.verifierRetours = () => verifierRetours();
 function verifierRetours() {
+  if (syncReglee() && !syncRecue && Date.now() - T0_RETOURS < 600000) return 0; // on attend d'avoir reçu les dernières données
+  reparerProlongations();
   const auj = aujourdhui(); const revenues = [];
   const sorties = S.aesh.filter(a => sortieAesh(a) && a.sortieNotee !== a.dateSortie);
   sorties.forEach(a => { a.sortieNotee = a.dateSortie; log('aesh', `${a.nom} ne fait plus partie de l'équipe AESH depuis le ${frDate(a.dateSortie)} (fiche et historique gardés, dans « AESH » › « Anciennes AESH »)`); });
@@ -3225,9 +3244,9 @@ window.cockpitSync = { cle: KEY, appliquer: d => {
   if (fus.length) { recu.journal.unshift({ date: new Date().toISOString(), type: 'eleve', texte: 'Doublons fusionnés : ' + fus.join(', ') }); recu._savedAt = new Date().toISOString(); }
   if (editionEnCours()) { // la page reste telle quelle pendant la saisie
     if (!syncEnAttente) syncEnAttente = { base: JSON.parse(JSON.stringify(S)) };
-    syncEnAttente.recu = recu; localStorage.setItem(KEY, JSON.stringify(recu)); return;
+    syncEnAttente.recu = recu; localStorage.setItem(KEY, JSON.stringify(recu)); syncRecue = true; return;
   }
-  syncEnAttente = null; S = recu; localStorage.setItem(KEY, JSON.stringify(S)); verifierRetours(); render(); } }; // retours d'absence aussi vérifiés après réception // synchro chiffrée (js/sync.js)
+  syncEnAttente = null; S = recu; localStorage.setItem(KEY, JSON.stringify(S)); syncRecue = true; verifierRetours(); render(); } }; // retours d'absence aussi vérifiés après réception // synchro chiffrée (js/sync.js)
 window.exportJSON = () => dl(`cockpit-pas_${S.annee}_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S, null, 1));
 /* 22/11 : export de toutes les fiches élèves dans un seul fichier JSON, téléchargé sur l'appareil (rien n'est envoyé en ligne).
    Pour chaque élève : son numéro de fiche (celui du QR code / de la puce NFC), tous les champs de sa fiche, ses AESH (heures),
@@ -3842,7 +3861,7 @@ window.qsqMailProf = () => {
 
 /* ====================== INIT ====================== */
 load(); if (QUESTIONS_REMISES || VUS_REMIS) { save(); } if (QUESTIONS_REMISES) { setTimeout(() => toast(`${QUESTIONS_REMISES} question${QUESTIONS_REMISES > 1 ? 's' : ''} à poser remise${QUESTIONS_REMISES > 1 ? 's' : ''} automatiquement`), 900); } QUESTIONS_REMISES = 0; if (NUMEROS_DONNES) { log('eleve', `Numéros de fiche donnés automatiquement : ${NUMEROS_DONNES} élève${NUMEROS_DONNES > 1 ? 's' : ''}`); save(); } if (DOUBLONS_FUSIONNES.length) { log('eleve', 'Doublons fusionnés : ' + DOUBLONS_FUSIONNES.join(', ')); save(); setTimeout(() => toast('Doublons fusionnés : ' + DOUBLONS_FUSIONNES.join(', ')), 800); } { const nd = appliquerDossiers() + appliquerEss() + appliquerStatuts(); if (nd) { log('eleve', 'Fiches élèves mises à jour d\'après les documents (PPS, MOPPS, notifications, GEVASCO…)'); save(); } } chargerDossiers(); if (synchroDispositifs()) { log('affectation', 'Élèves ULIS / SEGPA rattachés automatiquement aux AESH de leur dispositif'); save(); } render(); verifierRetours(); essVerifierRappel(); setInterval(essVerifierRappel, 60000); ccVerifierRappel(); setInterval(ccVerifierRappel, 60000);
-setInterval(verifierRetours, 3600 * 1000); evalsActualiser(true); prisesActualiser(true); setInterval(() => { evalsActualiser(true); prisesActualiser(true); }, 120000); setTimeout(() => { if (serveurOK()) publierAuto(); }, 4000); setInterval(() => { if (serveurOK() && S.pubJour !== aujourdhui()) publierAuto(); }, 600000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { verifierRetours(); chargerDossiers(); } });
+setInterval(verifierRetours, 3600 * 1000); setTimeout(verifierRetours, 601000); evalsActualiser(true); prisesActualiser(true); setInterval(() => { evalsActualiser(true); prisesActualiser(true); }, 120000); setTimeout(() => { if (serveurOK()) publierAuto(); }, 4000); setInterval(() => { if (serveurOK() && S.pubJour !== aujourdhui()) publierAuto(); }, 600000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { verifierRetours(); chargerDossiers(); } });
 // Un clic sur « Synthèse » actualise toute l'application : relecture des fichiers de données (nouvelle version éventuelle) puis recalcul de toutes les pages. Les saisies sont déjà enregistrées, rien n'est perdu.
 const lienSynthese = document.querySelector('#nav a[href="#/synthese"]');
 if (lienSynthese) lienSynthese.addEventListener('click', ev => { ev.preventDefault(); try { sessionStorage.setItem('cockpit-actualise', '1'); } catch (e) { } location.hash = '#/synthese'; location.reload(); });
