@@ -9,3 +9,6 @@ __pycache__/
 # Icônes de l'appli (pas des photos d'élèves)
 !en-ligne/*.png
 !en-ligne/icons/*.png
+# Fiches outils à imprimer (contenu général, aucune donnée d'élève)
+!outils/*.pdf
+!en-ligne/outils/*.pdf

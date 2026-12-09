@@ -181,6 +181,9 @@ async function republierUneFois(db, cfg, ctx) {
     const h = JSON.stringify(doc); if (dernierHash[cle] === h) continue; aMettre[cle] = h;
     aEnvoyer.push({ path: racine(db, cfg).collection('membres').doc(cle).path, data: Object.assign(doc, { maj: new Date().toISOString() }) }); n++;
   }
+  // 09/12 : FICHES OUTILS modifiées par la coordinatrice → membres/outils (lecture par lien, comme les fiches des AESH ; contenu général, aucune donnée d'élève)
+  { const O = S() && S().outils, txt = O && Array.isArray(O.fiches) ? JSON.stringify({ fiches: O.fiches, pdf: O.pdf || {}, maj: O.maj || '' }) : '';
+    if (dernierHash.outils !== txt && (txt || dernierHash.outils)) { aMettre.outils = txt; aEnvoyer.push({ path: racine(db, cfg).collection('membres').doc('outils').path, data: { outils: txt, maj: new Date().toISOString() } }); n++; } }
   if (n && Date.now() < pauseEcrituresJusqua) n = 0; // Firebase plein : on réessaiera après la pause (les empreintes ne bougent pas)
   else if (n) {
     let ok = false;
