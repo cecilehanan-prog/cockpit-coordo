@@ -1970,6 +1970,14 @@ function assurerMenuRenfort() {
    Version de base : js/outils-donnees.js (contenu général, aucune donnée d'élève). Dès que Hanan modifie une fiche ici, une copie
    complète est gardée dans S.outils (synchro chiffrée) et publiée dans Firebase (membres/outils) : elle remplace la version de base chez les collègues. */
 const PICTO_OUTILS = '<svg class="pic" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M8.5 12.5l2 2 4-4.5"/><path d="M8.5 18h7"/></svg>';
+// 09/12 (Hanan) : un seul groupe, dans cet ordre : Absences AESH, Renfort, Fiches élèves AESH, Fiches outils, DS, Urgences direction, Examens
+const ORDRE_MENU = ['absences', 'renforts', 'fiches', 'outils', 'evals', 'urgences', 'examens'];
+function ordonnerMenu() {
+  const nav = document.getElementById('nav'); if (!nav) return;
+  const L = ORDRE_MENU.map(r => nav.querySelector(`a[href="#/${r}"]`)).filter(Boolean); let prev = L[0];
+  L.slice(1).forEach(a => { if (prev.nextElementSibling !== a) prev.insertAdjacentElement('afterend', a); prev = a; });
+}
+window.ordonnerMenu = ordonnerMenu;
 function assurerMenuOutils() {
   if (document.querySelector('#nav a[href="#/outils"]')) return; const ref = document.querySelector('#nav a[href="#/ess"]') || document.querySelector('#nav a[href="#/absences"]'); if (!ref) return;
   ref.insertAdjacentHTML('afterend', `<a href="#/outils"><span class="ico" style="color:#A8790A">${PICTO_OUTILS}</span><span class="lib">Fiches outils</span></a>`);
@@ -2317,7 +2325,7 @@ function rendre() {
   const [, name, id] = hash.split('/');
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + name));
   document.querySelectorAll('#bottombar a').forEach(a => a.classList.toggle('on', a.dataset.r === name)); toggleMenu(false);
-  assurerMenuRenfort(); assurerStyleTheme(); if (THEMES[name]) document.body.dataset.theme = THEMES[name]; else delete document.body.dataset.theme; $('#topactions').innerHTML = ''; majSemSel(); majCompteurAlertes(); majCompteursMenu(); majCompteurRenforts();
+  assurerMenuRenfort(); assurerMenuUrgences(); ordonnerMenu(); assurerStyleTheme(); if (THEMES[name]) document.body.dataset.theme = THEMES[name]; else delete document.body.dataset.theme; $('#topactions').innerHTML = ''; majSemSel(); majCompteurAlertes(); majCompteursMenu(); majCompteurRenforts();
   const ss = document.getElementById('savestate'); if (ss && !ss.textContent) ss.textContent = 'Données chargées';
   $('#brand-sub').textContent = (S.etablissement || 'Suivi AESH') + ' · ' + S.annee;
   const bb = document.getElementById('btn-back'); if (bb) bb.style.display = name === 'synthese' || !routes[name] && !(name === 'eleves' || name === 'aesh' || name === 'pps') ? 'none' : ''; // Synthèse = page de départ : pas de bouton retour (08/12)
