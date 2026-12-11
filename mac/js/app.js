@@ -400,6 +400,37 @@ function appliquerDatesCite1311(s) {
   DATES_CITE_1311.forEach(({ deja, ...d }) => { if (s.datesEtab.some(x => x.id === d.id)) return; if (deja && proche(d, deja)) return; s.datesEtab.push({ heure: '', heureFin: '', ...d }); });
 }
 function appliquerDatesExamsPaye(s) { DATES_EXAMS_PAYE_2027.forEach(d => { if (!s.datesEtab.some(x => x.id === d.id)) s.datesEtab.push({ fin: '', heure: '', heureFin: '', ...d }); }); }
+/* 11/12 : « Dates à retenir 2026-2027 » de la cité scolaire, mise à jour du 09/12/2026 (envoyée par Hanan le 10/12).
+   Appliqué une seule fois (drapeau datesCite0912) ; identifiants fixes, ce que Hanan modifie ou supprime ensuite n'est pas recréé.
+   Deux dates déplacées par la cité : COP interne (05/02 → jeudi 11/02 à partir de 10h) et JPO du collège (30/04 → vendredi 02/04) ;
+   la ligne existante est déplacée seulement si elle est encore à l'ancienne date (une ligne modifiée par Hanan n'est pas touchée). */
+const SRC_CITE_0912 = 'Dates à retenir 2026-2027 (cité scolaire, maj du 09/12/2026)';
+const DATES_CITE_0912 = [
+  ['2027-01-07', '', '12:00', 'CHSCT de la cité scolaire', ''],
+  ['2027-01-07', '2027-01-08', '', 'Sortie des délégués du collège à Ranchal', ''],
+  ['2027-01-19', '', '12:00', 'Conseil pédagogique du collège', ''],
+  ['2027-01-19', '', '17:00', 'Conseil écoles-collège', ''],
+  ['2027-01-21', '', '', 'Début des conseils de classe (classes en semestre)', 'Penser aux AESH concernées (bilans des élèves suivis)'],
+  ['2027-02-15', '', '', 'Début des mini-stages', 'Date donnée par la cité : « mi-février » (jour exact non précisé)'],
+  ['2027-02-12', '', '', 'Forum des anciens élèves (après-midi)', ''],
+  ['2027-05-03', '', '', 'Sortie à la ferme 6e 4 et 6e 6', 'Prévoir les AESH des élèves suivis'],
+  ['2027-05-04', '', '', 'Sortie à la ferme 6e 8', 'Prévoir les AESH des élèves suivis'],
+  ['2027-05-10', '', '', 'Sortie à la ferme 6e 3 et 6e 7', 'Prévoir les AESH des élèves suivis'],
+  ['2027-05-11', '', '', 'Sortie à la ferme 6e 2 et 6e 5', 'Prévoir les AESH des élèves suivis'],
+  ['2027-05-24', '2027-05-28', '', 'Voyage en Italie (collège)', ''],
+  ['2027-05-30', '2027-06-04', '', 'Voyage en Espagne (collège)', '']
+].map(([date, fin, heure, titre, detail]) => ({ id: 'de-' + date + '-' + titre.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '-').toLowerCase().replace(/^-|-$/g, '').slice(0, 40), date, fin, heure, heureFin: '', titre, detail, source: SRC_CITE_0912 }));
+function appliquerDatesCite0912(s) {
+  const mot = (x, m) => String(x.titre || '').normalize('NFD').replace(/[^A-Za-z ]/g, '').toLowerCase().includes(m);
+  DATES_CITE_0912.forEach(d => { if (!s.datesEtab.some(x => x.id === d.id)) s.datesEtab.push({ ...d }); });
+  s.datesEtab.forEach(x => {
+    if (x.date === '2027-02-05' && mot(x, 'cop')) Object.assign(x, { date: '2027-02-11', heure: '10:00', detail: 'À partir de 10h (date déplacée par la cité, maj du 09/12)' });
+    if (x.date === '2027-04-30' && mot(x, 'portes ouvertes') && mot(x, 'college')) Object.assign(x, { date: '2027-04-02', detail: 'CM1 + CM2 (date déplacée par la cité, maj du 09/12)' });
+  });
+}
+/* 11/12 : Anthony PLAQUET en arrêt de durée indéterminée (demande de Hanan) : case « Arrêt de longue durée » cochée une seule fois
+   (drapeau arretPlaquet1112), ses 39 h ne comptent plus dans les heures disponibles. Hanan peut la décocher dans sa fiche AESH. */
+function arretLongPlaquet(s) { (s.aesh || []).filter(a => /\bplaquet\b/i.test(a.nom || '') && /\banthony\b/i.test(a.nom || '')).forEach(a => { a.longueDuree = true; }); }
 // élèves suivis dans la classe du conseil (même nom de classe, sans tenir compte des espaces ni de « ULIS ») ; pour « TG + professeur », toutes les TG (groupe à vérifier)
 const ccNorm = s => normClasse(String(s || '').replace(/\bULIS\b/i, ''));
 function ccEleves(c) {
@@ -881,7 +912,7 @@ function migrate(s) {
   if (restaurerVus(s)) VUS_REMIS = true; garderSecoursVus(s); // 28/11 : un « Vu » ne se perd plus
   if (!s.actuCite8) { s.actuCite8 = true; appliquerActuCite8(s); } // 22/11 : conseils du 1er trimestre (heures, salles) et dates de la cité, d'après l'Actu cité n° 8
   if (!s.datesExamsPaye2711) { s.datesExamsPaye2711 = true; appliquerDatesExamsPaye(s); } 
-  if (!s.datesCite1311) { s.datesCite1311 = true; appliquerDatesCite1311(s); } // 28/11 : dates à retenir de la cité (maj 13/11) et CFG 2027 // 27/11 : examens 2027, dates de paye 2026-2027, DELF scolaire 2027
+  if (!s.datesCite1311) { s.datesCite1311 = true; appliquerDatesCite1311(s); } if (!s.datesCite0912) { s.datesCite0912 = true; appliquerDatesCite0912(s); } if (!s.arretPlaquet1112) { s.arretPlaquet1112 = true; arretLongPlaquet(s); } // 11/12 : dates à retenir (maj 09/12) ; Anthony PLAQUET en arrêt longue durée // 28/11 : dates à retenir de la cité (maj 13/11) et CFG 2027 // 27/11 : examens 2027, dates de paye 2026-2027, DELF scolaire 2027
   s.segmentsRempl = s.segmentsRempl || [];
   // historique des absences : une seule fiche par absence (aucun doublon quand les données de référence sont rechargées)
   s.aesh.forEach(a => { a.statut = motifNormalise(a.statut); }); s.absences.forEach(x => { x.motif = motifNormalise(x.motif); });
