@@ -58,8 +58,15 @@ function notifDe(e) {
 function ficheDe(e) {
   const s = S(), pas = P(), ap = pas.apercu ? pas.apercu(e) : { accompagnement: e.type === 'Individuel' ? 'Accompagnement individuel' : 'Accompagnement mutualisé', aides: [] };
   const aesh = [...new Set((s.affectations || []).filter(x => x.eleveId === e.id && x.heures > 0).map(x => String(((s.aesh || []).find(a => a.id === x.aeshId) || {}).nom || '').split(' ')[0]).filter(Boolean))];
-  // pas d'emploi du temps dans la fiche (décision du 08/11) : classe, accompagnement et aides ; ni diagnostic ni santé
-  return { prenom: String(e.prenom || '').trim(), ini: initiale(e.nom), classe: e.classe || '', site: e.site || '', disp: pas.libDisp ? pas.libDisp(e) : '', acc: ap.accompagnement, notif: notifDe(e), aesh, aides: ap.aides || [] };
+  // pas d'emploi du temps dans la fiche (décision du 08/11) : classe, accompagnement et aides.
+  // 09/12 (Hanan) : + « À savoir » écrit par la coordinatrice SEULE (profil connu, ce qui aide, à éviter) et liens vers les Fiches outils
+  // (profils écrits dans les documents ou ajoutés par elle). Le tout reste chiffré avec le code d'équipe.
+  const f = { prenom: String(e.prenom || '').trim(), ini: initiale(e.nom), classe: e.classe || '', site: e.site || '', disp: pas.libDisp ? pas.libDisp(e) : '', acc: ap.accompagnement, notif: notifDe(e), aesh, aides: ap.aides || [] };
+  const a = e.aSavoir || {}, PC = pas.profilsConnus || [], titre = id => (PC.find(p => p[0] === id) || [id, id])[1];
+  const outils = pas.outilsEleve ? pas.outilsEleve(e) : [];
+  if (outils.length) f.outils = outils.map(id => ({ id, t: titre(id) }));
+  if (a.autre || a.texte || a.aide || a.eviter || (a.profils || []).length) f.sav = { profils: (a.profils || []).map(titre).concat(a.autre ? [a.autre] : []), texte: a.texte || '', aide: a.aide || '', eviter: a.eviter || '', maj: a.maj ? frDate(a.maj.slice(0, 10)) : '' };
+  return f;
 }
 
 /* ---------- 26/11 : fiches en ligne (page fiches.html sur github.io), mises à jour toutes seules ----------
@@ -342,6 +349,8 @@ const FE_CSS = `
 .fe-sec{margin-top:16px}.fe-sec h3{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#9AA4AE;margin:0 0 6px}
 .fe-sec ul{margin:2px 0 0;padding-left:20px;color:#D9DEE3}.fe-sec li{margin:2px 0}
 #fe-admin{margin-bottom:16px}
+.fe-sav{background:#1B2A38;border:1px solid #34506B;border-left:5px solid #8FB8DE;border-radius:12px;padding:12px 14px;color:#D9DEE3}.fe-sav h3{color:#A9CBEA}
+.fe-tag.sav{background:#24405C;color:#CFE3F5}
 @media (max-width:800px){.fe-l{grid-template-columns:1fr}.fe-t{font-size:28px}.fe-c{padding:16px}.fe-d{padding:16px}}
 `;
 const feStyle = () => { if (document.getElementById('fe-css')) return; const st = document.createElement('style'); st.id = 'fe-css'; st.textContent = FE_CSS; document.head.appendChild(st); };
@@ -443,11 +452,21 @@ function feDetail(e) {
       <div class="fe-cl">${esc(e.classe || '')}${e.site ? ' · ' + esc(e.site) : ''} · ${e.type === 'Individuel' ? 'individuel' : 'mutualisé'}</div>
       <div class="fe-ae">AESH : <b>${d.aesh.length ? d.aesh.map(esc).join(', ') : '—'}</b></div>
       ${feTagsHtml(d.troubles)}
+      ${feASavoir(e)}
       ${pps ? `<div class="fe-sec"><h3>Aménagements retenus au PPS</h3>${pps}</div>` : ''}
       ${d.amen.length ? `<div class="fe-sec"><h3>Aménagements</h3><div class="fe-tags" style="margin-top:0">${d.amen.map(a => `<span class="fe-tag">${esc(a)}</span>`).join('')}</div></div>` : ''}
       ${d.sugg.length ? `<div class="fe-sec"><h3>Suggestions d'aide</h3><ul>${d.sugg.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
       ${!pps && !d.amen.length && !d.sugg.length ? '<div class="fe-cl" style="margin-top:12px">Aucun aménagement ni aide renseignés dans la fiche.</div>' : ''}
     </div></div>`;
+}
+// 09/12 : « À savoir » (coordinatrice seule) et Fiches outils rattachées, dans la fiche détaillée du cockpit
+function feASavoir(e) {
+  const a = e.aSavoir || {}, PC = P().profilsConnus || [], titre = id => (PC.find(p => p[0] === id) || [id, id])[1];
+  const outils = P().outilsEleve ? P().outilsEleve(e) : [], rien = !(a.autre || a.texte || a.aide || a.eviter || (a.profils || []).length);
+  const l = (t, v) => v ? `<div style="margin-top:6px"><b>${t}</b><div style="white-space:pre-line">${esc(v)}</div></div>` : '';
+  return `<div class="fe-sec fe-sav"><h3>À savoir <span style="font-weight:400;opacity:.75">· transmis par toi aux collègues</span> <button class="btn sm" style="float:right" onclick="editASavoir('${esc(e.id)}')">${rien ? 'Compléter' : 'Modifier'}</button></h3>
+    ${rien ? '<div class="fe-cl">Rien de noté. Ex. : un profil connu qui n\'est pas dans le GEVASCO, ce qui l\'aide, ce qu\'il faut éviter.</div>' : `${(a.profils || []).length || a.autre ? `<div class="fe-tags" style="margin-top:0">${(a.profils || []).map(titre).concat(a.autre ? [a.autre] : []).map(t => `<span class="fe-tag sav">${esc(t)}</span>`).join('')}</div>` : ''}${l('💡 À savoir', a.texte)}${l('✓ Ce qui l\'aide', a.aide)}${l('⛔ À éviter', a.eviter)}`}
+    ${outils.length ? `<div style="margin-top:8px"><b>Fiches outils rattachées :</b> ${outils.map(id => esc(titre(id))).join(', ')}</div>` : ''}</div>`;
 }
 window.fichesVueFiltre = v => { fvFiltre = v; fichesVue(); };
 window.fichesVueTri = v => { fvTri = v === 'num' ? 'num' : 'alpha'; try { localStorage.setItem('fv-tri', fvTri); } catch (x) {} fichesVue(); };
@@ -473,7 +492,7 @@ window.fichesVue = function () {
         <div class="fe-n">${feNom(e)}</div>
         <div class="fe-cl">${fvTri === 'num' && d.num ? `<b>n° ${esc(d.num)}</b> · ` : ''}${esc(e.classe || '')}${e.site ? ' · ' + esc(e.site) : ''}</div>
         <div class="fe-ae">AESH : <b>${d.aesh.length ? d.aesh.map(esc).join(', ') : '—'}</b></div>
-        ${feTagsHtml(d.troubles)}
+        ${feTagsHtml(d.troubles)}${(e.aSavoir || {}).profils && e.aSavoir.profils.length ? `<div class="fe-tags" style="margin-top:6px">${e.aSavoir.profils.map(id => `<span class="fe-tag sav" title="Profil connu, noté par toi">★ ${esc(((P().profilsConnus || []).find(p => p[0] === id) || [id, id])[1])}</span>`).join('')}</div>` : ''}
       </div></div>`; }).join('') || '<div class="fe-vide">Aucun élève ne correspond.</div>';
 };
 

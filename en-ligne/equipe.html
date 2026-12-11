@@ -169,7 +169,7 @@ function afficher() {
       <a class="touche" style="--t:#EE7A1E" href="${lienNav({ v: 'rf' })}"><span class="ti">✚</span><b>Renforts</b><small>${[nG ? nG + ' place' + (nG > 1 ? 's' : '') + ' libre' + (nG > 1 ? 's' : '') : '', G.some(aMoiG) ? '✓ ' + G.filter(aMoiG).length + ' pour toi' : ''].filter(Boolean).join(' · ') || 'rien en ce moment'}</small>${nG ? `<span class="nb">${nG}</span>` : ''}</a>
       <a class="touche" style="--t:#F2C230" href="${lienNav({ v: 'ds' })}"><span class="ti">✎</span><b>Demandes des profs</b><small>DS, évaluations${nD ? ' · ' + nD : ''}</small>${nD ? `<span class="nb">${nD}</span>` : ''}</a>
       <a class="touche" style="--t:${AG}" href="${lienNav({ v: 'ag' })}"><span class="ti">▦</span><b>Mon agenda</b><small>${agProchain()}</small>${agSemaine().length ? `<span class="nb">${agSemaine().length}</span>` : ''}</a>
-      <a class="touche" style="--t:#2F6FB3" href="fiches.html#e=${encodeURIComponent(E)}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a>
+      <a class="touche" style="--t:#2F6FB3" href="fiches.html#e=${encodeURIComponent(E)}&p=${encodeURIComponent(CLE || '')}"><span class="ti">☰</span><b>Fiches élèves</b><small>classe, accompagnement, aides</small></a>
       <a class="touche" style="--t:${OUT}" href="${lienNav({ v: 'out' })}"><span class="ti">✿</span><b>Fiches outils</b><small>pour accompagner nos élèves</small></a></div>
       <p class="evol">🌱 Notre application grandit avec nous : de nouvelles rubriques et des améliorations arrivent régulièrement, au fil de nos besoins et de nos idées.</p>${maj}`;
     return;
