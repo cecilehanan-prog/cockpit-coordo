@@ -3002,7 +3002,28 @@ window.terminerRemplacement = async aeshId => {
   commit('aesh', `Remplacements terminés pour ${a.nom}${n ? ' (archivés : ' + n + ' créneau' + (n > 1 ? 'x' : '') + ')' : ''}`);
 };
 /* Retour automatique : une AESH en arrêt ou en congés redevient « Actif » le lendemain de sa date de fin d'absence. */
+/* 09/12 (Cathy) : à l'ouverture, un appareil resté fermé (iMac) avait encore l'ancienne date de fin : il réintégrait l'AESH AVANT
+   de recevoir la prolongation saisie sur l'iPhone, et la synchro gardait « Actif » + la nouvelle date. Désormais :
+   1) si la synchro est réglée sur cet appareil, aucune réintégration tant qu'il n'est pas confirmé à jour (window.cockpitSyncAJour, sync.js) ;
+   2) une AESH « Actif » qui garde une date de fin à venir, avec son absence close à cette même date, est remise en absence. */
+const syncReglee = () => { try { return !!localStorage.getItem('cockpit-sync-cle'); } catch (e) { return false; } };
+function reparerProlongations() {
+  const auj = aujourdhui(); let n = 0;
+  S.aesh.forEach(a => { if (sortieAesh(a) || absente(a) || !a.absenceFin || a.absenceFin < auj) return;
+    const ab = (S.absences || []).filter(x => x.aeshId === a.id && x.fin === a.absenceFin && x.motif && x.motif !== 'Actif').pop(); if (!ab) return;
+    (S.absences || []).forEach(x => { if (x.aeshId === a.id && x !== ab) x.ouvert = false; });
+    ab.ouvert = true; a.statut = ab.motif; a.absenceDebut = ab.debut || a.absenceDebut || null; n++;
+    log('aesh', `${a.nom} : absence (${String(ab.motif).toLowerCase()}) remise jusqu'au ${frDate(a.absenceFin)} (réintégration faite trop tôt par un appareil qui n'avait pas encore reçu la prolongation)`); });
+  if (n) save();
+  return n;
+}
+window.verifierRetours = () => verifierRetours();
 function verifierRetours() {
+  // 09/12 : pas de réintégration automatique (ni de sortie notée) tant que cet appareil n'a pas reçu la dernière version en ligne.
+  // Sinon un appareil resté en veille (iMac) réintégrait une AESH dont l'absence venait d'être prolongée sur un autre (iPhone),
+  // et ce retour automatique l'emportait à la réunion des deux versions (cas de Cathy). Relancé dès que la synchro est à jour.
+  if (syncReglee() && !(window.cockpitSyncAJour && window.cockpitSyncAJour())) return 0;
+  reparerProlongations();
   const auj = aujourdhui(); const revenues = [];
   const sorties = S.aesh.filter(a => sortieAesh(a) && a.sortieNotee !== a.dateSortie);
   sorties.forEach(a => { a.sortieNotee = a.dateSortie; log('aesh', `${a.nom} ne fait plus partie de l'équipe AESH depuis le ${frDate(a.dateSortie)} (fiche et historique gardés, dans « AESH » › « Anciennes AESH »)`); });
@@ -3293,7 +3314,7 @@ function appliquerSyncEnAttente() {
   S = migrate(syncEnAttente.recu); syncEnAttente = null; verifierRetours(); render();
 }
 document.addEventListener('focusout', () => setTimeout(appliquerSyncEnAttente, 50));
-window.cockpitSync = { cle: KEY, appliquer: d => {
+window.cockpitSync = { cle: KEY, apresSynchro: () => { if (!editionEnCours()) verifierRetours(); }, appliquer: d => {
   const recu = migrate(garderRetraits(d)); const fus = DOUBLONS_FUSIONNES.slice();
   if (fus.length) { recu.journal.unshift({ date: new Date().toISOString(), type: 'eleve', texte: 'Doublons fusionnés : ' + fus.join(', ') }); recu._savedAt = new Date().toISOString(); }
   if (editionEnCours()) { // la page reste telle quelle pendant la saisie
