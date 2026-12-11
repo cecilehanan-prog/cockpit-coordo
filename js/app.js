@@ -853,6 +853,27 @@ function renommerMavEnMac(s) {
   // une classe MAC existait déjà : une seule fiche classe (la première), les autres sont retirées
   const vues = new Set(); s.classes = (s.classes || []).filter(c => { const n = String(c.nom || '').trim(); if (!/MAC/.test(n)) return true; if (vues.has(n)) return false; vues.add(n); return true; });
 }
+/* 11/12 (Hanan, Khalida TAYARA) : une AESH sortie de l'équipe « ne compte plus nulle part ». Ses liens élèves (affectations) et ses créneaux
+   sont retirés des listes, PDF, EDT et de l'appli en ligne et rangés dans sa fiche (archiveAffectations / archiveCreneaux), ce qui permet de les remettre
+   si la date de sortie est effacée. Règle permanente (pas de drapeau) : un ancien appareil qui renverrait ces liens par la synchro est nettoyé aussi. */
+function archiverSorties(s) {
+  const auj = aujourdhui(); let n = 0;
+  (s.aesh || []).forEach(a => {
+    if (!(a && a.dateSortie && auj >= a.dateSortie)) return;
+    const af = (s.affectations || []).filter(x => x.aeshId === a.id), cr = (s.creneaux || []).filter(x => x.aeshId === a.id);
+    if (af.length) { a.archiveAffectations = (a.archiveAffectations || []).concat(af.filter(x => !(a.archiveAffectations || []).some(y => y.eleveId === x.eleveId))); s.affectations = s.affectations.filter(x => x.aeshId !== a.id); n++; }
+    if (cr.length) { a.archiveCreneaux = (a.archiveCreneaux || []).concat(cr.filter(x => !(a.archiveCreneaux || []).some(y => y.id === x.id))); s.creneaux = s.creneaux.filter(x => x.aeshId !== a.id); n++; }
+    (s.creneaux || []).forEach(c => { if (c.remplacantId === a.id) { delete c.remplacantId; n++; } });
+  });
+  return n;
+}
+/* Réintégration (date de sortie effacée) : on remet ce qui avait été archivé, sans doublon. */
+function restaurerSortie(a) {
+  let n = 0;
+  (a.archiveAffectations || []).forEach(x => { if (!S.affectations.some(y => y.aeshId === a.id && y.eleveId === x.eleveId)) { S.affectations.push(x); n++; } });
+  (a.archiveCreneaux || []).forEach(x => { if (!S.creneaux.some(y => y.id === x.id)) { S.creneaux.push(x); n++; } });
+  delete a.archiveAffectations; delete a.archiveCreneaux; return n;
+}
 function migrate(s) {
   s.affConfirmees = s.affConfirmees || []; s.affectations.forEach(x => { if (x.aConfirmer && s.affConfirmees.includes(cleAff(x))) x.aConfirmer = false; });
   s.schemaVersion = s.schemaVersion || 1;
@@ -899,6 +920,7 @@ function migrate(s) {
       const af = s.affectations.find(x => x.eleveId === 'e30' && x.aeshId === 'a8'); if (af) af.heures = Math.round(((+af.heures || 0) + 1.75) * 4) / 4; else s.affectations.push({ eleveId: 'e30', aeshId: 'a8', heures: 1.75, aConfirmer: false });
       (s.journal = s.journal || []).unshift({ date: new Date().toISOString(), type: 'planning', texte: `${b.nom} ${b.prenom} : + 1,75 h et ${n} créneau${n > 1 ? 'x' : ''} repris de l'élève passée en SEGPA (même AESH, même emploi du temps)` }); } }
   if (!s.sortieTayara2611) { s.sortieTayara2611 = true; const L = s.aesh.filter(a => /\bTAYARA\b/i.test(a.nom || '')); if (L.length === 1 && !L[0].dateSortie) L[0].dateSortie = '2026-12-02'; }
+  archiverSorties(s); // 11/12 : une AESH sortie de l'équipe est archivée (élèves et créneaux rangés dans sa fiche), à chaque chargement et après chaque synchro
   if (!s.couleurAli2511) { s.couleurAli2511 = true; s.aesh.forEach(a => { if (/\bnarya\b/i.test(a.nom || '') && /\bali\b/i.test(a.nom || '') && String(a.couleur || '').toUpperCase() === '#1F7A8C') a.couleur = '#C2477D'; }); }
   s.renforts = s.renforts || []; // 07/12 : rubrique Renfort
   s.prisesOcc = s.prisesOcc || []; s.prisesRetirees = s.prisesRetirees || {}; s.serveur = s.serveur || { url: '', cle: '' }; s.evals = s.evals || { maj: '', demandes: [] }; s.evalsVues = s.evalsVues || [];
@@ -2907,7 +2929,7 @@ function pageAesh() {
      <div class="small muted" style="margin-top:4px"><span style="white-space:nowrap"><span class="dot" style="background:var(--indiv)"></span>individuel ${hf(c.ind)}</span> <span style="white-space:nowrap"><span class="dot" style="background:var(--mutu);margin-left:8px"></span>mutualisé ${hf(c.mut)}</span>${c.autres ? ` <span style="white-space:nowrap"><span class="dot" style="background:${a.couleur};margin-left:8px"></span>collectif ${hf(c.autres)}</span>` : ''}${c.coordo ? ` <span style="white-space:nowrap"><span class="dot" style="background:${COULEUR_COORDO};margin-left:8px"></span>coordo ${hf(c.coordo)}</span>` : ''}</div>
      ${(() => { const L = affOfAesh(a).map(x => ({ e: eleve(x.eleveId), h: x.heures || 0, conf: x.aConfirmer })).filter(x => x.e).sort((p, q) => (p.e.type === q.e.type ? 0 : p.e.type === 'Individuel' ? -1 : 1) || p.e.classe.localeCompare(q.e.classe, 'fr') || p.e.nom.localeCompare(q.e.nom, 'fr'));
        return L.length ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)"><div class="small muted" style="margin-bottom:4px">${L.length} élève${L.length > 1 ? 's' : ''} suivi${L.length > 1 ? 's' : ''}</div><div style="display:flex;flex-wrap:wrap;gap:4px">${L.map(x => `<a href="#/eleves/${x.e.id}" onclick="event.stopPropagation()" style="text-decoration:none;color:inherit;font-size:12px;line-height:1.25;border:1px solid var(--line);border-left:3px solid var(${x.e.type === 'Individuel' ? '--indiv' : '--mutu'});border-radius:6px;padding:2px 6px;background:var(--surface)" title="${esc(x.e.nom + ' ' + x.e.prenom + ' · ' + x.e.classe + ' · ' + hf(x.h))}"><b>${esc(x.e.nom)}</b> ${esc(x.e.prenom)} <span class="muted">${esc(x.e.classe)}${libDisp(x.e) ? ' ' + libDisp(x.e) : ''} · ${hf(x.h)}${x.conf ? ' ?' : ''}</span></a>`).join('')}</div></div>` : ''; })()}
-    </div>`; }).join('')}</div>${(() => { const P = sortAesh(S.aesh.filter(sortieAesh)); return P.length ? `<div class="card no-print" style="margin-top:28px;background:#F6F7F9"><h2 style="margin:0 0 6px">Anciennes AESH <span class="pill neutral">${P.length}</span></h2><p class="small muted" style="margin:0 0 6px">Plus comptées dans l'équipe ni dans la Synthèse. Fiche, journal et absences gardés. Pour la réintégrer : « Modifier » et effacer la date de sortie.</p><table class="t compact"><tbody>${P.map(a => `<tr class="row" onclick="location.hash='#/aesh/${a.id}'"><td><b>${esc(a.nom)}</b></td><td class="small muted">sortie de l'équipe le ${frDate(a.dateSortie)}</td></tr>`).join('')}</tbody></table></div>` : ''; })()}`;
+    </div>`; }).join('')}</div>${(() => { const P = sortAesh(S.aesh.filter(sortieAesh)); return P.length ? `<details class="card no-print" style="margin-top:28px;background:#F6F7F9"><summary class="small muted" style="cursor:pointer">Archives : ${P.length} ancienne${P.length > 1 ? 's' : ''} AESH (plus comptée${P.length > 1 ? 's' : ''} nulle part)</summary><p class="small muted" style="margin:0 0 6px">Plus comptées nulle part : ni équipe, ni Synthèse, ni listes, ni PDF, ni EDT, ni appli en ligne. Fiche, journal et absences gardés, élèves et créneaux rangés dans sa fiche. Pour la réintégrer : « Modifier » et effacer la date de sortie.</p><table class="t compact"><tbody>${P.map(a => `<tr class="row" onclick="location.hash='#/aesh/${a.id}'"><td><b>${esc(a.nom)}</b></td><td class="small muted">sortie de l'équipe le ${frDate(a.dateSortie)}</td></tr>`).join('')}</tbody></table></details>` : ''; })()}`;
 }
 window.mailAllAesh = () => {
   const emails = equipe().filter(a => a.email).map(a => a.email);
@@ -2951,7 +2973,7 @@ window.editAesh = id => {
       <button type="button" class="btn sm" onclick="attacherEleve('${id}')">+ Rattacher</button></div>`; })() : ''}`,
     d => { if (!d.nom.trim()) { alert('Nom obligatoire'); return false; } if (Number.isNaN(num(d.quotite)) || Number.isNaN(num(d.heuresAutres)) || Number.isNaN(num(d.heuresCoordo))) { alert(H_ILLISIBLE); return false; } const nomParts = d.nom.trim().split(' '); const nomFmt = nomParts.length > 1 ? nomParts[0] + ' ' + nomParts.slice(1).join(' ').toUpperCase() : nomParts[0];
       const obj = { nom: nomFmt, site: d.site, quotite: num(d.quotite), statut: d.statut, absenceDebut: d.statut !== 'Actif' ? (d.absenceDebut || null) : null, absenceFin: d.statut !== 'Actif' ? (d.absenceFin || null) : null, heuresAutres: num(d.heuresAutres), heuresCoordo: num(d.heuresCoordo), longueDuree: !!d.longueDuree, dispositif: d.dispositif || '', email: d.email.trim(), couleur: d.couleur, remarques: d.remarques, dateSortie: d.dateSortie || null };
-      if (id) { const chg = a.quotite !== obj.quotite ? ` (quotité ${a.quotite ?? '—'} → ${obj.quotite ?? '—'})` : ''; const dchg = a.dispositif !== obj.dispositif ? ` (dispositif ${a.dispositif || 'aucun'} → ${obj.dispositif || 'aucun'})` : ''; const avantAbs = !!absenceOuverte(a.id); const schg = (a.dateSortie || null) !== obj.dateSortie ? (obj.dateSortie ? ` (sortie de l'équipe le ${frDate(obj.dateSortie)})` : ' (date de sortie retirée)') : ''; Object.assign(a, obj); syncAbsence(a); if (avantAbs !== !!absenceOuverte(a.id)) setTimeout(() => publierAuto(), 300); const nb = synchroDispositifs(); commit('aesh', `${a.nom} modifié${chg}${dchg}${schg}${nb ? ' — élèves ULIS / SEGPA rattachés automatiquement' : ''}`); }
+      if (id) { const chg = a.quotite !== obj.quotite ? ` (quotité ${a.quotite ?? '—'} → ${obj.quotite ?? '—'})` : ''; const dchg = a.dispositif !== obj.dispositif ? ` (dispositif ${a.dispositif || 'aucun'} → ${obj.dispositif || 'aucun'})` : ''; const avantAbs = !!absenceOuverte(a.id); const schg = (a.dateSortie || null) !== obj.dateSortie ? (obj.dateSortie ? ` (sortie de l'équipe le ${frDate(obj.dateSortie)})` : ' (date de sortie retirée)') : ''; const etaitSortie = sortieAesh(a); Object.assign(a, obj); if (etaitSortie && !sortieAesh(a)) restaurerSortie(a); else if (sortieAesh(a)) archiverSorties(S); syncAbsence(a); if (avantAbs !== !!absenceOuverte(a.id)) setTimeout(() => publierAuto(), 300); const nb = synchroDispositifs(); commit('aesh', `${a.nom} modifié${chg}${dchg}${schg}${nb ? ' — élèves ULIS / SEGPA rattachés automatiquement' : ''}`); }
       else { const n = { id: uid('a'), ...obj }; S.aesh.push(n); const nb = synchroDispositifs(); commit('aesh', `AESH ajouté : ${n.nom}${nb ? ' — élèves ULIS / SEGPA rattachés automatiquement' : ''}`); location.hash = '#/aesh/' + n.id; } },
     id ? async () => { if (!(await demander(`Supprimer ${a.nom} et toutes ses affectations ?`, { ok: 'Supprimer', danger: true }))) return; S.creneaux = S.creneaux.filter(x => x.aeshId !== id); S.aesh = S.aesh.filter(x => x.id !== id); synchroDispositifs(); S.affectations = S.affectations.filter(x => x.aeshId !== id); commit('aesh', `AESH supprimé : ${a.nom}`); location.hash = '#/aesh'; } : null);
 };
@@ -3026,7 +3048,7 @@ function verifierRetours() {
   reparerProlongations();
   const auj = aujourdhui(); const revenues = [];
   const sorties = S.aesh.filter(a => sortieAesh(a) && a.sortieNotee !== a.dateSortie);
-  sorties.forEach(a => { a.sortieNotee = a.dateSortie; log('aesh', `${a.nom} ne fait plus partie de l'équipe AESH depuis le ${frDate(a.dateSortie)} (fiche et historique gardés, dans « AESH » › « Anciennes AESH »)`); });
+  sorties.forEach(a => { a.sortieNotee = a.dateSortie; log('aesh', `${a.nom} ne fait plus partie de l'équipe AESH depuis le ${frDate(a.dateSortie)} (fiche et historique gardés, dans « AESH » › « Archives », en bas)`); });
   if (sorties.length) { save(); render(); }
   S.aesh.forEach(a => { if (sortieAesh(a)) return;
     if (!absente(a) || !a.absenceFin || auj <= a.absenceFin) return;
