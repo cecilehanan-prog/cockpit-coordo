@@ -2576,6 +2576,10 @@ function cmpClasse(a, b) { return SITES.indexOf(a.site) - SITES.indexOf(b.site) 
 
 /* ====================== PLANNING ====================== */
 const RECRES = [['10:00', '10:15'], ['15:45', '16:00']];
+// 12/12 (Hanan : « c'est trop criard ») : tous les emplois du temps en pastel, mêmes teintes. Fond = couleur mêlée de blanc,
+// liseré à gauche = même couleur un peu plus soutenue, texte gris foncé (lisible, jamais de jaune-brun). La couleur d'origine reste dans les données.
+const mixHex = (hex, avec, k) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()); if (!m) return hex; const n = parseInt(m[1], 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255], w = avec === 'noir' ? 0 : 255; return '#' + c.map(v => Math.round(v + (w - v) * k).toString(16).padStart(2, '0')).join(''); };
+const pastelFond = hex => mixHex(hex, 'blanc', .72), pastelBord = hex => mixHex(hex, 'blanc', .35);
 function weekGrid(blocks, big = false, onclickFn = 'editCreneau', conflictIds = null, forceH = null) {
   if (view.semaine) blocks = blocks.filter(b => !b.groupe || b.groupe === view.semaine);
   const H = forceH || (big ? 520 : 150); const per = H / (H1 - H0);
@@ -2590,13 +2594,13 @@ function weekGrid(blocks, big = false, onclickFn = 'editCreneau', conflictIds = 
     const isRight = isSplit && (b.groupe === 'Q2' || (b.groupe !== 'Q1' && pair.indexOf(b) === 1));
     const side = b.cote ? (b.cote === 'd' ? 'left:51%;right:2px' : 'left:2px;right:51%') : isSplit ? (isRight ? 'left:51%;right:2px' : 'left:2px;right:51%') : 'left:2px;right:2px'; // b.cote : moitié imposée (cours Q1 à gauche, Q2 à droite)
     const cf = !isSplit && conflictIds && conflictIds.has(b.id);
-    return `<div class="blk ${big ? 'big' : ''}${isSplit ? ' split' : ''}" style="${side};top:${top}px;height:${h - 2}px;background:${b.c};--c:${b.c};${cf ? 'outline:3px solid var(--bad);outline-offset:-3px' : ''}${b.remplace ? 'opacity:.5;border:2px dashed #fff' : ''}" title="${esc(b.title)}${cf ? ' ⚠ chevauchement' : ''}" onclick="${onclickFn}('${b.id}')">${cf ? '⚠ ' : ''}${esc(b.label)}${big && b.sub ? `<br><span style="opacity:.85">${esc(b.sub)}</span>` : ''}</div>`; }).join('')}</div>`; }).join('')}<div class="hours" style="--h:${H}px">${hours.join('')}</div></div>`;
+    return `<div class="blk ${big ? 'big' : ''}${isSplit ? ' split' : ''}" style="${side};top:${top}px;height:${h - 2}px;background:${pastelFond(b.c)};--c:${pastelBord(b.c)};${cf ? 'outline:3px solid var(--bad);outline-offset:-3px' : ''}${b.remplace ? `opacity:.6;border:2px dashed ${pastelBord(b.c)}` : ''}" title="${esc(b.title)}${cf ? ' ⚠ chevauchement' : ''}" onclick="${onclickFn}('${b.id}')">${cf ? '⚠ ' : ''}${esc(b.label)}${big && b.sub ? `<br><span style="opacity:.85">${esc(b.sub)}</span>` : ''}</div>`; }).join('')}</div>`; }).join('')}<div class="hours" style="--h:${H}px">${hours.join('')}</div></div>`;
 }
 const crBlock = (cr, mode) => { const e = eleve(cr.eleveId), a = aesh(cr.aeshId); if (!e || !a) return null; const g = cr.groupe ? ` (${cr.groupe})` : ''; const r = mode === 'aesh' && cr.remplacantId ? aesh(cr.remplacantId) : null; const rSuffix = r ? ` → remplacé par ${r.nom}` : ''; return { id: cr.id, jour: cr.jour, debut: cr.debut, fin: cr.fin, groupe: cr.groupe, remplace: !!r, c: classeColor(e.classe), title: `${e.nom} ${e.prenom} (${e.classe}${libDisp(e) ? ', ' + libDisp(e) : ''})${g} · ${a.nom} · ${cr.debut}-${cr.fin}${rSuffix}`, sub: [cr.matiere, cr.salle].filter(Boolean).join(' · '), label: (mode === 'aesh' ? `${e.prenom} ${e.classe}` : mode === 'eleve' ? a.nom : `${ini(a)} · ${e.prenom}`) + g + (r ? ` ↪${ini(r)}` : '') }; };
 function pagePlanning() {
   setTitle('EDT');
   const classesUtiles = [...new Set(S.creneaux.map(x => eleve(x.eleveId)?.classe).filter(Boolean))].sort();
-  const legend = `<div class="legend">${classesUtiles.map(nom => `<span style="white-space:nowrap"><span class="dot" style="background:${classeColor(nom)}"></span>${esc(nom)}</span>`).join('') || '<span class="muted small">Couleur = classe de l\'élève</span>'}</div>`;
+  const legend = `<div class="legend">${classesUtiles.map(nom => `<span style="white-space:nowrap"><span class="dot" style="background:${pastelBord(classeColor(nom))}"></span>${esc(nom)}</span>`).join('') || '<span class="muted small">Couleur = classe de l\'élève</span>'}</div>`;
   const seg = `<div class="toolbar"><div class="seg">${['classe', 'aesh', 'eleve'].map(m => `<button class="${view.planning === m ? 'on' : ''}" onclick="setView('planning','${m}')">Par ${m === 'aesh' ? 'AESH' : m === 'eleve' ? 'élève' : m}</button>`).join('')}</div>
    <select onchange="setView('planningSite',this.value)"><option value="">Tous les sites</option>${SITES.map(s => `<option ${view.planningSite === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
    <span class="muted small">${S.creneaux.length} créneau${S.creneaux.length > 1 ? 'x' : ''} · consultation seule : clic sur un bloc ouvre la fiche (les modifications se font depuis la fiche élève ou la fiche AESH)</span></div>`;
@@ -2807,7 +2811,7 @@ function carteCoursClasse(e) {
   const aSem = tous.some(c => c.per), sem = view.semestreCours || (aujourdhui() < '2027-02-01' ? 'S1' : 'S2'); // fin du 1er semestre au lycée : fin janvier (à ajuster)
   const L = tous.map((c, i) => ({ c, i })).filter(x => !x.c.per || x.c.per === sem);
   const bl = L.map(({ c, i }) => { const ae = [...new Set(aeshPendantCours(e, c).map(a => a.nom))]; const qq = [c.q, c.per].filter(Boolean).join(' · ');
-    return { id: e.id + '~' + i, jour: +c.j, debut: c.d, fin: c.f, groupe: c.q || undefined, cote: c.q === 'Q1' ? 'g' : c.q === 'Q2' ? 'd' : undefined, c: ae.length ? classeColor(e.classe) : '#9AA5B1',
+    return { id: e.id + '~' + i, jour: +c.j, debut: c.d, fin: c.f, groupe: c.q || undefined, cote: c.q === 'Q1' ? 'g' : c.q === 'Q2' ? 'd' : undefined, c: ae.length ? classeColor(e.classe) : '#C9CFD6', // 12/12 : gris plus clair (pastel), pour que les cours avec AESH ressortent
       label: nomMatiere(c.m), sub: [c.p, c.s, ae.length ? 'AESH : ' + ae.join(', ') : ''].filter(Boolean).join(' · '),
       title: `${nomMatiere(c.m)} · ${JOURS[c.j - 1]} ${c.d}-${c.f}${qq ? ' (' + qq + ')' : ''}${c.p ? ' · ' + c.p : ''}${c.s ? ' · salle ' + c.s : ''}${ae.length ? ' · AESH : ' + ae.join(', ') : ' · pas d\'AESH prévue'}` }; });
   const nbA = bl.filter(b => b.sub.includes('AESH : ')).length;
