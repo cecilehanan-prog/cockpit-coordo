@@ -366,7 +366,7 @@ const DATES_CITE_1311 = [
   ['2026-11-30', '', 'Formation PHARE collège', '', 'phare'],
   ['2026-11-30', '2026-12-11', 'Stages de découverte des 2ndes (spécialités)', '', 'specialites'],
   ['2026-12-04', '', 'Téléthon', '', 'telethon'],
-  ['2026-12-07', '2026-12-19', 'Élections professionnelles', 'Les AESH votent aussi : le rappeler à l\'équipe'],
+  ['2026-12-07', '2026-12-10', 'Élections professionnelles', 'Les AESH votent aussi : le rappeler à l\'équipe'],
   ['2027-01-12', '2027-01-13', 'Bac blanc de français écrit', 'Penser aux aménagements (AESH des élèves de 1re)'],
   ['2027-01-13', '', 'Devoir commun de management', ''],
   ['2027-01-13', '', 'Devoir commun de SPC', ''],
@@ -430,6 +430,9 @@ function appliquerDatesCite0912(s) {
 }
 /* 11/12 : Anthony PLAQUET en arrêt de durée indéterminée (demande de Hanan) : case « Arrêt de longue durée » cochée une seule fois
    (drapeau arretPlaquet1112), ses 39 h ne comptent plus dans les heures disponibles. Hanan peut la décocher dans sa fiche AESH. */
+/* 12/12 : les élections professionnelles se terminaient le jeudi 10 décembre 2026 (pas le 19). Correction appliquée une seule fois
+   (drapeau electionsPro1212) sur la ligne des dates de la cité si sa fin est encore au 19/12. */
+function corrigerElectionsPro(s) { (s.datesEtab || []).forEach(x => { if (x.fin === '2026-12-19' && /lections professionnelles/i.test(String(x.titre || ''))) x.fin = '2026-12-10'; }); }
 function arretLongPlaquet(s) { (s.aesh || []).filter(a => /\bplaquet\b/i.test(a.nom || '') && /\banthony\b/i.test(a.nom || '')).forEach(a => { a.longueDuree = true; }); }
 // élèves suivis dans la classe du conseil (même nom de classe, sans tenir compte des espaces ni de « ULIS ») ; pour « TG + professeur », toutes les TG (groupe à vérifier)
 const ccNorm = s => normClasse(String(s || '').replace(/\bULIS\b/i, ''));
@@ -934,7 +937,7 @@ function migrate(s) {
   if (restaurerVus(s)) VUS_REMIS = true; garderSecoursVus(s); // 28/11 : un « Vu » ne se perd plus
   if (!s.actuCite8) { s.actuCite8 = true; appliquerActuCite8(s); } // 22/11 : conseils du 1er trimestre (heures, salles) et dates de la cité, d'après l'Actu cité n° 8
   if (!s.datesExamsPaye2711) { s.datesExamsPaye2711 = true; appliquerDatesExamsPaye(s); } 
-  if (!s.datesCite1311) { s.datesCite1311 = true; appliquerDatesCite1311(s); } if (!s.datesCite0912) { s.datesCite0912 = true; appliquerDatesCite0912(s); } if (!s.arretPlaquet1112) { s.arretPlaquet1112 = true; arretLongPlaquet(s); } // 11/12 : dates à retenir (maj 09/12) ; Anthony PLAQUET en arrêt longue durée // 28/11 : dates à retenir de la cité (maj 13/11) et CFG 2027 // 27/11 : examens 2027, dates de paye 2026-2027, DELF scolaire 2027
+  if (!s.datesCite1311) { s.datesCite1311 = true; appliquerDatesCite1311(s); } if (!s.datesCite0912) { s.datesCite0912 = true; appliquerDatesCite0912(s); } if (!s.arretPlaquet1112) { s.arretPlaquet1112 = true; arretLongPlaquet(s); } if (!s.electionsPro1212) { s.electionsPro1212 = true; corrigerElectionsPro(s); } // 12/12 : élections pro jusqu'au 10/12 // 11/12 : dates à retenir (maj 09/12) ; Anthony PLAQUET en arrêt longue durée // 28/11 : dates à retenir de la cité (maj 13/11) et CFG 2027 // 27/11 : examens 2027, dates de paye 2026-2027, DELF scolaire 2027
   s.segmentsRempl = s.segmentsRempl || [];
   // historique des absences : une seule fiche par absence (aucun doublon quand les données de référence sont rechargées)
   s.aesh.forEach(a => { a.statut = motifNormalise(a.statut); }); s.absences.forEach(x => { x.motif = motifNormalise(x.motif); });
