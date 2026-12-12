@@ -3187,7 +3187,7 @@ window.setRegle = (k, v) => { S.regles[k] = v; commit('param', `Règle d'équipe
 
 /* ====================== AFFECTATION ====================== */
 function pageAffectation() {
-  setTitle('Affectation');
+  setTitle('Tableau des affectations');
   const els = sortEleves(S.eleves.filter(isActive));
   const aeshList = sortAesh(equipe());
   const head = `<tr><th class="name">Élève</th><th style="text-align:right">À couvrir</th>${aeshList.map(a => `<th class="col" style="--c:${couleurAesh(a)}" title="${esc(a.nom)} · quotité ${a.quotite ?? '?'} h">${esc(a.nom)}</th>`).join('')}<th>Total</th><th>Écart</th></tr>`;
