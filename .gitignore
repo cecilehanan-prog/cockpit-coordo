@@ -12,3 +12,7 @@ __pycache__/
 # Fiches outils à imprimer (contenu général, aucune donnée d'élève)
 !outils/*.pdf
 !en-ligne/outils/*.pdf
+# Code du MCP cockpit (aucune donnée : paquets npm et description de l'extension)
+!mcp-cockpit/package.json
+!mcp-cockpit/package-lock.json
+!mcp-cockpit/manifest.json
