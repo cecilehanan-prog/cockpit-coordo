@@ -11,8 +11,12 @@ import { z } from 'zod';
 import initSqlJs from 'sql.js/dist/sql-wasm-inline.js';
 import { dernierExport, lireExport, remplirBase } from './charger.js';
 import * as O from './outils.js';
+import { lireExceptions, ecrireExceptions, rattacher, TYPES, fichierExceptions, enVigueur } from './exceptions.js';
+import { fabriquerGrille } from './grille.js';
+import { fabriquerImport } from './import.js';
+import { appliquer } from './changements.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const deplier = p => (p || '').replace(/^~(?=$|\/)/, os.homedir()).replace(/\$\{HOME\}/g, os.homedir());
 const DOSSIER_EXPORTS = deplier(process.env.COCKPIT_EXPORTS || path.join(os.homedir(), 'Downloads'));
 const DOSSIER_BASE = deplier(process.env.COCKPIT_BASE || path.join(os.homedir(), 'Cockpit-base'));
@@ -24,6 +28,7 @@ async function charger(fichier) {
   const f = fichier ? deplier(fichier) : dernierExport(DOSSIER_EXPORTS);
   if (!f) throw new Error(`Aucun export du cockpit trouvé dans ${DOSSIER_EXPORTS}. Dans le cockpit : « Données & exports › Exporter JSON », puis redemande.`);
   const m = lireExport(f);
+  m.exceptions = rattacher(m, lireExceptions(DOSSIER_BASE));
   const db = remplirBase(SQL, m);
   fs.mkdirSync(DOSSIER_BASE, { recursive: true });
   const chemin = path.join(DOSSIER_BASE, 'cockpit.sqlite');
@@ -35,8 +40,9 @@ async function charger(fichier) {
 async function pret() {
   // Recharge tout seul si un export plus récent est arrivé dans le dossier
   const f = dernierExport(DOSSIER_EXPORTS);
-  if (!M || (!M._choisi && f && (f !== M.fichier || fs.statSync(f).mtimeMs > (M._mtime || 0)))) {
-    await charger(); M._mtime = fs.statSync(M.fichier).mtimeMs;
+  const fx = fichierExceptions(DOSSIER_BASE), tx = fs.existsSync(fx) ? fs.statSync(fx).mtimeMs : 0;
+  if (!M || (!M._choisi && f && (f !== M.fichier || fs.statSync(f).mtimeMs > (M._mtime || 0))) || tx !== (M._tx || 0)) {
+    const choisi = M && M._choisi ? M.fichier : null; await charger(choisi || undefined); M._choisi = !!choisi; M._mtime = fs.statSync(M.fichier).mtimeMs; M._tx = tx;
   }
   return M;
 }
@@ -47,7 +53,7 @@ const server = new McpServer({ name: 'cockpit-coordo', version: VERSION }, {
     'Règles de la coordinatrice : toujours écrire NOM Prénom de chaque élève avec sa classe (jamais « la 6e 2 » seule), regrouper les élèves par classe.',
     'Individuels : heures MDPH exactes, ni plus ni moins. Pas de trou dans un EDT, une pause déjeuner d\'1 h chaque jour travaillé (11h, 12h ou 13h), amplitude 8h-17h50.',
     'Q1/Q2 : suivre Pronote ; une AESH en Q1 ou Q2 = une demi-case.',
-    'Avant de proposer un EDT, le passer dans verifier_edt. Ne jamais dire qu\'une modification est faite : ce serveur ne modifie rien, les changements se font dans le cockpit.',
+    'Règle C7 : jamais de refonte, un changement part de l\'EDT actuel (mode modifier : ajouter / retirer). Avant de montrer un EDT, le passer dans verifier_edt ; le montrer avec grille_edt ; quand la coordinatrice valide, fabriquer UN fichier avec fichier_import. Ce serveur ne modifie jamais le cockpit : c\'est la coordinatrice qui importe le fichier.',
     'Les données sont des données personnelles de mineurs : ne les recopier nulle part ailleurs que dans la réponse.',
   ].join(' '),
 });
@@ -75,16 +81,43 @@ outil('controles', 'Contrôle général : AESH à deux endroits, élèves avec d
 outil('absences', 'AESH absentes à une date (arrêts, absences, sorties).', { date }, (m, a) => O.absencesDuJour(m, a));
 outil('remplacement', 'Pour une AESH absente : ses créneaux de la date (bonne semaine Q1/Q2 d\'après le calendrier) et, pour chacun, les collègues libres, classées (sur place, connaît l\'élève, pas sur sa pause).', { aesh: z.string(), date, jusqu_au: date }, (m, a) => O.remplacement(m, a));
 outil('creneaux_libres', 'Créneaux libres d\'une AESH, ou cours d\'un élève sans AESH (avec les AESH libres à ce moment), matières prioritaires d\'abord.', { aesh: z.string().optional(), eleve: z.string().optional(), semaine: sem, date }, (m, a) => O.creneauxLibres(m, a));
-outil('verifier_edt', 'Vérifie l\'EDT actuel d\'une AESH ou une PROPOSITION avant de la montrer : trous, pause déjeuner d\'1 h, amplitude 8h-17h50, deux classes en même temps, doublon avec une autre AESH, élève sans cours, Q1/Q2 Pronote, individuels = notification exacte, mutualisés < 2 h par classe, 1 h tous les 15 jours, quotité.',
-  {
-    aesh: z.string(),
-    proposition: z.array(z.object({ eleve: z.string(), jour: z.string(), debut: z.string().describe('HH:MM'), fin: z.string().describe('HH:MM'), groupe: z.enum(['Q1', 'Q2', '']).optional(), matiere: z.string().optional(), salle: z.string().optional() })).optional().describe('Créneaux proposés (vide = EDT actuel)'),
-    mode: z.enum(['remplacer', 'ajouter']).optional().describe('remplacer = la proposition est l\'EDT complet ; ajouter = créneaux en plus de l\'EDT actuel'),
-    date,
-  }, (m, a) => O.verifierEdt(m, a));
+const creneauZ = z.object({ eleve: z.string().describe('NOM Prénom'), jour: z.string(), debut: z.string().describe('HH:MM'), fin: z.string().describe('HH:MM'), groupe: z.enum(['Q1', 'Q2', '']).optional(), matiere: z.string().optional(), salle: z.string().optional() });
+const retraitZ = z.object({ eleve: z.string(), jour: z.string(), debut: z.string(), groupe: z.enum(['Q1', 'Q2', '']).optional() });
+const changementZ = z.object({
+  aesh: z.string(),
+  mode: z.enum(['modifier', 'remplacer']).optional().describe('modifier (par défaut, règle C7 : on part de l\'EDT actuel) ; remplacer = « proposition » est l\'EDT complet'),
+  ajouter: z.array(creneauZ).optional(), retirer: z.array(retraitZ).optional(), proposition: z.array(creneauZ).optional(),
+});
+const changementsZ = z.array(changementZ).describe('Un changement peut toucher plusieurs AESH (échange d\'élève)');
+outil('verifier_edt', 'Vérifie TOUT le règlement sur l\'EDT actuel d\'une AESH, ou sur un CHANGEMENT (une ou plusieurs AESH) avant de le montrer : C1 trous, pause d\'1 h à 11h/12h/13h, amplitude 8h-17h50 ; C2 36 h ; C3 demi-journées libres ; C5 Q1/Q2 Pronote en demi-case ; C6 doublon avec une autre AESH ; élève sans cours ; B1 heures MDPH exactes toutes AESH confondues ; B3 2 h par AESH et par classe de mutualisés, pas de mutualisé 1 h tous les 15 jours ; quotité ; exceptions nominatives en vigueur.',
+  { aesh: z.string().optional(), changements: changementsZ.optional(), ajouter: z.array(creneauZ).optional(), retirer: z.array(retraitZ).optional(), proposition: z.array(creneauZ).optional(), mode: z.enum(['modifier', 'remplacer', 'ajouter']).optional(), date },
+  (m, a) => O.verifierEdt(m, a).texte);
+server.registerTool('grille_edt', { description: 'Fabrique la grille PDF d\'un EDT au format du règlement (E1, pastel, Q1/Q2 en demi-case, légende AESH-I/AESH-M) : EDT actuel d\'une AESH, ou après un changement. Le PDF est rangé dans Cockpit-base/grilles sur l\'ordinateur.',
+  inputSchema: { aesh: z.string(), version: z.string().optional().describe('ex. « proposition V18 »'), changements: changementsZ.optional(), date }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  async args => { try { const m = await pret(); let M2 = m, txt = '';
+    if (args.changements && args.changements.length) { const r = appliquer(m, args.changements); if (r.erreurs.length) return texte('⚠ ' + r.erreurs.join('\n')); M2 = r.M2; const v = O.verifierEdt(m, { changements: args.changements, date: args.date }); txt = `\n\n${v.nbAlertes ? '⚠ ' + v.nbAlertes + ' point(s) à corriger (voir verifier_edt)' : 'Vérification : conforme.'}`; }
+    const a = O.exigerAesh(M2, args.aesh); const chemin = await fabriquerGrille(M2, a, { version: args.version, dossier: path.join(DOSSIER_BASE, 'grilles'), date: args.date });
+    return texte(`Grille PDF prête : ${chemin}${txt}`); } catch (e) { return { ...texte(`⚠ ${e.message}`), isError: true }; } });
+server.registerTool('fichier_import', { description: 'Fabrique UN seul fichier « Importer une mise à jour » pour UN changement (une ou plusieurs AESH), après vérification complète. Refuse s\'il reste des points à corriger, sauf forcer = oui (accord de la coordinatrice). Le fichier est rangé dans Cockpit-base/imports ; la coordinatrice l\'importe elle-même dans le cockpit.',
+  inputSchema: { changements: changementsZ, source: z.string().optional().describe('ce que fait ce changement, en une phrase'), forcer: z.boolean().optional() }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  async args => { try { const m = await pret(); const r = fabriquerImport(m, { ...args, dossier: path.join(DOSSIER_BASE, 'imports') }); return { ...texte(r.texte), isError: !r.ok }; } catch (e) { return { ...texte(`⚠ ${e.message}`), isError: true }; } });
+
+outil('exceptions', 'Liste les exceptions nominatives (règlement) : par élève et par AESH, avec leurs dates, et dit lesquelles ne correspondent à personne dans le cockpit.', { tout: z.boolean().optional().describe('aussi celles qui ne sont plus en vigueur') }, (m, a) => {
+  const auj = new Date().toISOString().slice(0, 10);
+  const L = (m.exceptions || []).filter(x => a.tout || enVigueur(x, auj));
+  return `Fichier : ${fichierExceptions(DOSSIER_BASE)}\n` + (L.map(x => `- [${x.id}] ${x.cible === 'eleve' ? 'Élève' : 'AESH'} ${x.libelle}${x.refId ? '' : ' ⚠ introuvable dans le cockpit'} · ${x.type}${x.valeur != null && x.valeur !== '' ? ' = ' + x.valeur : ''}${x.debut || x.fin ? ` (du ${x.debut || '…'} au ${x.fin || '…'})` : ''}${x.note ? ' · ' + x.note : ''}`).join('\n') || '- aucune exception') + `\n\nTypes possibles : élève : ${Object.keys(TYPES.eleve).join(', ')} ; AESH : ${Object.keys(TYPES.aesh).join(', ')}.`; });
+server.registerTool('exception_ajouter', { description: 'Ajoute une exception nominative dans le fichier local exceptions.json (seulement quand la coordinatrice la donne). Types élève : ' + Object.entries(TYPES.eleve).map(([k, v]) => `${k} (${v})`).join(' ; ') + '. Types AESH : ' + Object.entries(TYPES.aesh).map(([k, v]) => `${k} (${v})`).join(' ; ') + '.',
+  inputSchema: { cible: z.enum(['eleve', 'aesh']), nom: z.string(), type: z.string(), valeur: z.string().optional(), debut: date, fin: date, note: z.string().optional() }, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+  async x => { try { if (!TYPES[x.cible][x.type]) return texte(`⚠ Type inconnu « ${x.type} ». Types ${x.cible} : ${Object.keys(TYPES[x.cible]).join(', ')}`);
+    const L = lireExceptions(DOSSIER_BASE); const id = 'x' + (Math.max(0, ...L.map(y => parseInt(String(y.id).slice(1), 10) || 0)) + 1);
+    L.push({ id, ...x, donneeLe: new Date().toISOString().slice(0, 10) }); ecrireExceptions(DOSSIER_BASE, L); await pret();
+    const r = (M.exceptions || []).find(y => y.id === id); return texte(`Exception ${id} ajoutée : ${r.libelle}${r.refId ? '' : ' ⚠ (nom introuvable dans le cockpit)'} · ${x.type}${x.valeur ? ' = ' + x.valeur : ''}`); } catch (e) { return { ...texte(`⚠ ${e.message}`), isError: true }; } });
+server.registerTool('exception_retirer', { description: 'Retire une exception (par son numéro, voir « exceptions ») du fichier local, quand la coordinatrice dit qu\'elle ne vaut plus. Une copie de la version précédente est gardée (exceptions.avant.json).',
+  inputSchema: { id: z.string() }, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } },
+  async ({ id }) => { try { const L = lireExceptions(DOSSIER_BASE); const x = L.find(y => y.id === id); if (!x) return texte(`⚠ Pas d'exception ${id}.`); ecrireExceptions(DOSSIER_BASE, L.filter(y => y.id !== id)); await pret(); return texte(`Exception ${id} retirée (${x.nom} · ${x.type}).`); } catch (e) { return { ...texte(`⚠ ${e.message}`), isError: true }; } });
 outil('dates_a_venir', 'Conseils de classe, dates de la cité, ESS, fins de notification, retours d\'absence et vacances des prochains jours.', { jours: z.number().int().optional() }, (m, a) => O.datesAVenir(m, a));
 outil('journal', 'Dernières modifications enregistrées dans le cockpit (journal), avec filtre facultatif.', { nombre: z.number().int().optional(), contient: z.string().optional() }, (m, a) => O.journal(m, a));
-outil('requete_sql', 'Requête SQL en LECTURE (SELECT) sur la base. Tables : aesh, eleves, classes, affectations, creneaux (jour 1 = lundi, groupe Q1/Q2/vide, poids_h), cours_classe, absences, conseils, dates_etab, vacances, feries, journal, infos ; vues heures_par_aesh_eleve, edt_lisible.', { sql: z.string() }, (m, a) => O.requeteSql(DB, a.sql));
+outil('requete_sql', 'Requête SQL en LECTURE (SELECT) sur la base. Tables : aesh, eleves, classes, affectations, creneaux (jour 1 = lundi, groupe Q1/Q2/vide, poids_h), cours_classe, absences, conseils, dates_etab, vacances, feries, journal, exceptions, infos ; vues heures_par_aesh_eleve, edt_lisible.', { sql: z.string() }, (m, a) => O.requeteSql(DB, a.sql));
 
 try { await charger(); M._mtime = fs.statSync(M.fichier).mtimeMs; } catch (e) { process.stderr.write('cockpit-coordo : ' + e.message + '\n'); }
 await server.connect(new StdioServerTransport());

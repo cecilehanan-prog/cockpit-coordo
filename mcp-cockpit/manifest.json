@@ -2,17 +2,21 @@
   "manifest_version": "0.3",
   "name": "cockpit-coordo",
   "display_name": "Cockpit coordo AESH",
-  "version": "1.0.0",
-  "description": "Lit le cockpit de coordination AESH (dernier « Exporter JSON ») dans une base SQLite locale. Lecture seule.",
+  "version": "1.1.0",
+  "description": "Lit le cockpit de coordination AESH (dernier « Exporter JSON ») dans une base SQLite locale, vérifie les EDT selon le règlement, fabrique grilles PDF et fichiers d'import. Ne modifie jamais le cockpit.",
   "long_description": "Claude peut répondre sur qui suit qui, les emplois du temps des AESH et des élèves, les heures dues et données, les remplacements, les créneaux libres, et vérifier une proposition d'EDT selon les règles de la coordination (pas de trou, pause déjeuner d'1 h, Q1/Q2, heures MDPH exactes). Tout reste sur cet ordinateur : la base est fabriquée à partir du fichier exporté par le cockpit. Rien n'est jamais modifié dans le cockpit. Les adresses, téléphones, responsables, suivis médicaux et profils ne sont pas lus.",
-  "author": { "name": "Coordination AESH" },
+  "author": {
+    "name": "Coordination AESH"
+  },
   "icon": "icon.png",
   "server": {
     "type": "node",
     "entry_point": "server/index.mjs",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/server/index.mjs"],
+      "args": [
+        "${__dirname}/server/index.mjs"
+      ],
       "env": {
         "COCKPIT_EXPORTS": "${user_config.dossier_exports}",
         "COCKPIT_BASE": "${user_config.dossier_base}"
@@ -20,22 +24,90 @@
     }
   },
   "tools": [
-    { "name": "etat_base", "description": "De quel export vient la base, et ce qu'elle contient" },
-    { "name": "recharger", "description": "Refaire la base depuis le dernier export" },
-    { "name": "chercher", "description": "Trouver un élève ou une AESH" },
-    { "name": "qui_suit_qui", "description": "Qui suit qui (élève, AESH, classe)" },
-    { "name": "edt_aesh", "description": "EDT d'une AESH" },
-    { "name": "edt_eleve", "description": "EDT de classe d'un élève avec ses AESH" },
-    { "name": "heures_aesh", "description": "Heures et quotités des AESH" },
-    { "name": "heures_eleves", "description": "Heures dues et données par élève" },
-    { "name": "controles", "description": "Contrôle général des incohérences" },
-    { "name": "absences", "description": "AESH absentes à une date" },
-    { "name": "remplacement", "description": "Collègues libres pour remplacer une AESH absente" },
-    { "name": "creneaux_libres", "description": "Créneaux libres d'une AESH ou cours sans AESH d'un élève" },
-    { "name": "verifier_edt", "description": "Vérifier un EDT ou une proposition d'EDT" },
-    { "name": "dates_a_venir", "description": "Conseils, ESS, dates de la cité, fins de notification" },
-    { "name": "journal", "description": "Dernières modifications du cockpit" },
-    { "name": "requete_sql", "description": "Requête SQL en lecture seule" }
+    {
+      "name": "etat_base",
+      "description": "De quel export vient la base, et ce qu'elle contient"
+    },
+    {
+      "name": "recharger",
+      "description": "Refaire la base depuis le dernier export"
+    },
+    {
+      "name": "chercher",
+      "description": "Trouver un élève ou une AESH"
+    },
+    {
+      "name": "qui_suit_qui",
+      "description": "Qui suit qui (élève, AESH, classe)"
+    },
+    {
+      "name": "edt_aesh",
+      "description": "EDT d'une AESH"
+    },
+    {
+      "name": "edt_eleve",
+      "description": "EDT de classe d'un élève avec ses AESH"
+    },
+    {
+      "name": "heures_aesh",
+      "description": "Heures et quotités des AESH"
+    },
+    {
+      "name": "heures_eleves",
+      "description": "Heures dues et données par élève"
+    },
+    {
+      "name": "controles",
+      "description": "Contrôle général des incohérences"
+    },
+    {
+      "name": "absences",
+      "description": "AESH absentes à une date"
+    },
+    {
+      "name": "remplacement",
+      "description": "Collègues libres pour remplacer une AESH absente"
+    },
+    {
+      "name": "creneaux_libres",
+      "description": "Créneaux libres d'une AESH ou cours sans AESH d'un élève"
+    },
+    {
+      "name": "verifier_edt",
+      "description": "Vérifier un EDT ou un changement selon tout le règlement et les exceptions"
+    },
+    {
+      "name": "dates_a_venir",
+      "description": "Conseils, ESS, dates de la cité, fins de notification"
+    },
+    {
+      "name": "journal",
+      "description": "Dernières modifications du cockpit"
+    },
+    {
+      "name": "requete_sql",
+      "description": "Requête SQL en lecture seule"
+    },
+    {
+      "name": "grille_edt",
+      "description": "Grille PDF d'un EDT au format de la coordination"
+    },
+    {
+      "name": "fichier_import",
+      "description": "Un fichier « Importer une mise à jour » par changement"
+    },
+    {
+      "name": "exceptions",
+      "description": "Exceptions nominatives du règlement"
+    },
+    {
+      "name": "exception_ajouter",
+      "description": "Ajouter une exception (fichier local)"
+    },
+    {
+      "name": "exception_retirer",
+      "description": "Retirer une exception (fichier local)"
+    }
   ],
   "user_config": {
     "dossier_exports": {
@@ -53,7 +125,15 @@
       "default": "${HOME}/Cockpit-base"
     }
   },
-  "compatibility": { "platforms": ["darwin", "win32"], "runtimes": { "node": ">=18.0.0" } },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
   "privacy_policies": [],
   "license": "UNLICENSED"
 }
