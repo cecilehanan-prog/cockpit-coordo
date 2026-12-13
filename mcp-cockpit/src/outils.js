@@ -4,6 +4,8 @@ import {
   aujourdhui, jourDeDate, enVacances, ferie, quinzaineDe, semestreDe, dateFr, dateCourte,
 } from './temps.js';
 import { sansAccent, nomEleve, CHAMPS_EXCLUS } from './charger.js';
+import { appliquer } from './changements.js';
+import { enVigueur, parJour, demiJournee, dansDemiJournee, estMatin, categorie, listeMatieres } from './exceptions.js';
 
 const AMPLITUDE = { debut: '08:00', fin: '17:50' };
 const RECRE_MAX = 15; // une interruption de 15 min ou moins = récréation, pas un trou
@@ -38,8 +40,8 @@ export function trouverAesh(M, q) {
 const pasTrouve = (quoi, q, liste, nom) => liste.length
   ? `Plusieurs ${quoi} correspondent à « ${q} » : ${liste.map(nom).join(' ; ')}. Précise le nom complet.`
   : `Aucun ${quoi === 'AESH' ? 'AESH' : 'élève suivi'} ne correspond à « ${q} ».`;
-function exigerEleve(M, q) { const r = trouverEleve(M, q); if (r.un) return r.un; throw new Error(pasTrouve('élèves', q, r.liste, e => `${nomEleve(e)} (${e.classe})`)); }
-function exigerAesh(M, q) { const r = trouverAesh(M, q); if (r.un) return r.un; throw new Error(pasTrouve('AESH', q, r.liste, a => a.nom)); }
+export function exigerEleve(M, q) { const r = trouverEleve(M, q); if (r.un) return r.un; throw new Error(pasTrouve('élèves', q, r.liste, e => `${nomEleve(e)} (${e.classe})`)); }
+export function exigerAesh(M, q) { const r = trouverAesh(M, q); if (r.un) return r.un; throw new Error(pasTrouve('AESH', q, r.liste, a => a.nom)); }
 
 /* ---------- état des AESH ---------- */
 export function absenteLe(M, a, iso) {
@@ -58,7 +60,7 @@ const estUlis = a => /ulis/i.test(a.dispositif + ' ' + a.remarques);
 const creneauxAesh = (M, id) => M.creneaux.filter(c => c.aeshId === id);
 const creneauxEleve = (M, id) => M.creneaux.filter(c => c.eleveId === id);
 const dansSemaine = (c, w) => !w || semainesDe(c).includes(w);
-const libSem = c => c.groupe ? ` (${c.groupe})` : '';
+export const libSem = c => c.groupe ? ` (${c.groupe})` : '';
 const lib = (M, c) => { const e = M.parId.eleve.get(c.eleveId); return `${hFr(c.debut)}-${hFr(c.fin)}${libSem(c)} · ${e ? nomEleve(e) + ' (' + e.classe + ')' : 'élève inconnu'}${c.matiere ? ' · ' + c.matiere : ''}${c.salle ? ' · ' + c.salle : ''}`; };
 const tri = (a, b) => a.jour - b.jour || t2m(a.debut) - t2m(b.debut) || (a.groupe || '').localeCompare(b.groupe || '');
 
@@ -235,120 +237,166 @@ function fusion(L) {
   s.forEach(([d, f]) => { const der = out[out.length - 1]; if (der && d <= der[1]) der[1] = Math.max(der[1], f); else out.push([d, f]); });
   return out;
 }
-function analyseJour(blocs) {
+export function analyseJour(blocs, pauseMin = 50) {
   const iv = fusion(blocs); if (!iv.length) return null;
   const deb = iv[0][0], fin = iv[iv.length - 1][1];
   const trous = []; let pause = null; const pauses = [];
+  const seuil = Math.min(25, pauseMin);
   for (let i = 1; i < iv.length; i++) {
     const g = [iv[i - 1][1], iv[i][0]], len = g[1] - g[0]; if (len <= RECRE_MAX) continue;
-    if (g[0] >= t2m('10:55') && g[0] <= t2m('13:15') && len >= 25) pauses.push(g); else trous.push(g);
+    if (g[0] >= t2m('10:55') && g[0] <= t2m('13:15') && len >= seuil) pauses.push(g); else trous.push(g);
   }
   const besoinPause = fin > t2m('13:05') && deb < t2m('12:00');
-  if (pauses.length) { pause = pauses.find(g => g[1] - g[0] >= 50 && g[1] - g[0] <= 70) || pauses[0]; pauses.filter(g => g !== pause).forEach(g => trous.push(g)); }
+  if (pauses.length) { pause = pauses.find(g => g[1] - g[0] >= pauseMin && g[1] - g[0] <= 70) || pauses[0]; pauses.filter(g => g !== pause).forEach(g => trous.push(g)); }
   const alertes = [];
   if (deb < t2m(AMPLITUDE.debut)) alertes.push(`commence à ${hFr(m2t(deb))} (avant 8h)`);
   if (fin > t2m(AMPLITUDE.fin)) alertes.push(`finit à ${hFr(m2t(fin))} (après 17h50)`);
   if (besoinPause && !pause) alertes.push('pas de pause déjeuner d\'1 h');
   if (pause && pause[1] - pause[0] > 70) alertes.push(`pause déjeuner de ${pause[1] - pause[0]} min (plus d'1 h)`);
-  if (pause && pause[1] - pause[0] < 50) alertes.push(`pause déjeuner courte (${pause[1] - pause[0]} min)`);
+  if (pause && pause[1] - pause[0] < pauseMin) alertes.push(`pause déjeuner courte (${pause[1] - pause[0]} min)`);
   trous.sort((a, b) => a[0] - b[0]);
   return { deb, fin, pause, trous, alertes, iv };
 }
 const txtG = g => `${hFr(m2t(g[0]))}-${hFr(m2t(g[1]))}`;
 
-/* ---------- 10. vérifier un EDT (actuel ou proposé) ---------- */
-export function verifierEdt(M, { aesh, proposition, mode = 'remplacer', date } = {}) {
-  const a = exigerAesh(M, aesh);
-  const erreurs = [];
-  let cr = creneauxAesh(M, a.id);
-  if (Array.isArray(proposition) && proposition.length) {
-    const props = proposition.map((p, i) => {
-      let e = null; try { e = exigerEleve(M, p.eleve); } catch (err) { erreurs.push(`ligne ${i + 1} : ${err.message}`); return null; }
-      const j = jourNum(p.jour); if (!j) { erreurs.push(`ligne ${i + 1} : jour « ${p.jour} » illisible`); return null; }
-      return { id: 'prop' + i, eleveId: e.id, aeshId: a.id, jour: j, debut: String(p.debut).replace('h', ':').padStart(5, '0'), fin: String(p.fin).replace('h', ':').padStart(5, '0'), groupe: p.groupe || '', matiere: p.matiere || '', salle: p.salle || '', _prop: true };
-    }).filter(Boolean);
-    cr = mode === 'ajouter' ? cr.concat(props) : props;
-  }
+/* ---------- 10. vérifier un EDT (actuel, proposé, ou un changement sur plusieurs AESH) ---------- */
+// Règlement : C1 (amplitude, trou, pause), C2 (36 h), C3 (demi-journées libres), C5 (Q1/Q2 Pronote), C6 (doublon),
+// B1 (heures MDPH exactes), B3 (2 h par classe, pas 1 h tous les 15 jours), quotité, + exceptions nominatives datées.
+export function verifierEdt(M, args = {}) {
+  const changements = args.changements && args.changements.length ? args.changements
+    : (args.proposition || args.ajouter || args.retirer) ? [{ aesh: args.aesh, mode: args.mode === 'ajouter' ? 'modifier' : args.mode, proposition: args.mode === 'ajouter' ? undefined : args.proposition, ajouter: args.ajouter || (args.mode === 'ajouter' ? args.proposition : undefined), retirer: args.retirer }]
+    : null;
+  let M2 = M, faits = [], erreurs = [];
+  if (changements) ({ M2, faits, erreurs } = appliquer(M, changements));
+  const cibles = faits.length ? faits.map(f => f.aesh) : [exigerAesh(M, args.aesh)];
+  const res = cibles.map(a => verifierUne(M2, M, a, args.date || aujourdhui(), !!changements));
+  const nbA = res.reduce((s, r) => s + r.nbAlertes, 0);
+  return { texte: [
+    changements ? `Vérification d'un CHANGEMENT (${faits.map(f => f.aesh.nom).join(', ') || '—'}) — rien n'est modifié dans le cockpit` : `Vérification de l'EDT actuel de ${cibles[0].nom}`,
+    erreurs.length ? `LIGNES NON COMPRISES (à corriger avant tout) :\n- ${erreurs.join('\n- ')}` : '',
+    ...res.map(r => r.texte),
+    `RÉSULTAT : ${erreurs.length || nbA ? `${nbA + erreurs.length} point(s) à corriger` : 'conforme au règlement (C, B1, B3) et aux exceptions'}.`,
+  ].filter(Boolean).join('\n\n'), nbAlertes: nbA + erreurs.length, M2, faits, erreurs };
+}
+
+function verifierUne(M, Morig, a, iso, estChangement) {
+  const X = (M.exceptions || []).filter(x => enVigueur(x, iso));
+  const Xa = X.filter(x => x.cible === 'aesh' && x.refId === a.id);
+  const Xe = id => X.filter(x => x.cible === 'eleve' && x.refId === id);
+  const cr = M.creneaux.filter(c => c.aeshId === a.id);
   const alertes = [], infos = [], ok = [];
-  const sem = semestreDe(date || aujourdhui());
-  // jour par jour, semaine Q1 et Q2
-  const parJour = [];
+  const sem = semestreDe(iso);
+  const finMax = Object.assign({}, ...Xa.filter(x => x.type === 'fin_max').map(x => parJour(x.valeur)));
+  const pauseMin = Object.assign({}, ...Xa.filter(x => x.type === 'pause_min').map(x => { const o = parJour(x.valeur); Object.keys(o).forEach(k => o[k] = parseInt(o[k], 10) || 50); return o; }));
+  const parJourTxt = [];
   [1, 2, 3, 4, 5].forEach(j => {
-    const res = ['Q1', 'Q2'].map(w => analyseJour(cr.filter(c => c.jour === j && dansSemaine(c, w))));
-    if (!res[0] && !res[1]) { parJour.push(`${jourNom(j)} : non travaillé`); return; }
+    const res = ['Q1', 'Q2'].map(w => analyseJour(cr.filter(c => c.jour === j && dansSemaine(c, w)), pauseMin[j] || 50));
+    if (!res[0] && !res[1]) { parJourTxt.push(`${jourNom(j)} : non travaillé`); return; }
     const egal = JSON.stringify(res[0] && res[0].iv) === JSON.stringify(res[1] && res[1].iv);
     const decrit = (r, w) => !r ? `${w} non travaillé` : `${w ? w + ' : ' : ''}${hFr(m2t(r.deb))} → ${hFr(m2t(r.fin))}${r.pause ? ', pause ' + txtG(r.pause) : ''}${r.trous.length ? ', TROU ' + r.trous.map(txtG).join(' et ') : ''}`;
-    parJour.push(`${jourNom(j)} : ` + (egal ? decrit(res[0], '') : decrit(res[0], 'Q1') + ' | ' + decrit(res[1], 'Q2')));
+    parJourTxt.push(`${jourNom(j)} : ` + (egal ? decrit(res[0], '') : decrit(res[0], 'Q1') + ' | ' + decrit(res[1], 'Q2')));
     const vus = new Set();
     res.forEach((r, k) => { if (!r) return; const w = k ? 'Q2' : 'Q1';
-      r.alertes.forEach(x => { const m = `${jourNom(j)} : ${x}`; if (!vus.has(m)) { vus.add(m); alertes.push(egal ? m : `${m} (${w})`); } });
+      r.alertes.forEach(x => { const m = `C1 · ${jourNom(j)} : ${x}`; if (!vus.has(m)) { vus.add(m); alertes.push(egal ? m : `${m} (${w})`); } });
       r.trous.forEach(g => { const autre = res[1 - k]; const ailleurs = autre && autre.trous.some(h => h[0] === g[0] && h[1] === g[1]);
-        const m = `${jourNom(j)} ${txtG(g)} : trou${ailleurs ? '' : ` en semaine ${w} seulement (demi-case vide en face : acceptable si c'est voulu)`}`;
+        const m = `C1 · ${jourNom(j)} ${txtG(g)} : trou${ailleurs ? '' : ` en semaine ${w} seulement (demi-case vide en face, C5 : acceptable si c'est voulu)`}`;
         if (!vus.has(m)) { vus.add(m); (ailleurs ? alertes : infos).push(m); } });
     });
+    const finJ = Math.max(...res.filter(Boolean).map(r => r.fin));
+    if (finMax[j] && finJ > t2m(finMax[j])) alertes.push(`Exception · ${jourNom(j)} : finit à ${hFr(m2t(finJ))}, après sa fin maximale (${hFr(finMax[j])})`);
     if (a.souhaits) {
       const off = (a.souhaits.joursOff || []).map(x => jourNum(x));
-      if (off.includes(j)) alertes.push(`${jourNom(j)} : travaillé alors que c'est son jour non travaillé souhaité`);
-      const finS = a.souhaits.fin; const finJ = Math.max(...res.filter(Boolean).map(r => r.fin));
-      if (finS && /^\d\d:\d\d$/.test(finS) && finJ > t2m(finS)) infos.push(`${jourNom(j)} : finit à ${hFr(m2t(finJ))}, après sa fin souhaitée (${hFr(finS)})`);
+      if (off.includes(j)) alertes.push(`C3 · ${jourNom(j)} : travaillé alors que c'est son jour non travaillé souhaité (cockpit)`);
+      const finS = a.souhaits.fin;
+      if (finS && /^\d\d:\d\d$/.test(finS) && finJ > t2m(finS)) infos.push(`${jourNom(j)} : finit à ${hFr(m2t(finJ))}, après sa fin souhaitée dans le cockpit (${hFr(finS)})`);
     }
   });
-  // à deux endroits à la fois
+  // C3 : demi-journées libres (exceptions + demi-journées vides dans l'EDT actuel, quand on vérifie un changement)
+  Xa.filter(x => x.type === 'demi_journee_libre' || x.type === 'jour_libre').forEach(x => {
+    const d = demiJournee(x.valeur); if (!d) return; if (x.type === 'jour_libre') d.moment = 'jour';
+    const L = cr.filter(c => dansDemiJournee(c, d));
+    if (L.length) alertes.push(`C3 · Exception « ${x.valeur} » libre : ${L.length} créneau(x) dedans (${L.map(c => hFr(c.debut)).join(', ')})`);
+  });
+  if (estChangement && Morig !== M) {
+    const avant = Morig.creneaux.filter(c => c.aeshId === a.id);
+    if (avant.length) [1, 2, 3, 4, 5].forEach(j => ['am', 'pm'].forEach(mo => {
+      if (j === 3 && mo === 'pm') return;
+      const d = { jour: j, moment: mo };
+      if (!avant.some(c => dansDemiJournee(c, d)) && cr.some(c => dansDemiJournee(c, d))) alertes.push(`C3 · ${jourNom(j)} ${mo === 'am' ? 'matin' : 'après-midi'} était libre dans son EDT actuel (donc voulu) : le changement y met des élèves`);
+    }));
+  }
+  // C1 bis : deux classes en même temps
   for (let i = 0; i < cr.length; i++) for (let j = i + 1; j < cr.length; j++) {
     const x = cr[i], y = cr[j]; if (!chevauche(x, y)) continue; const ex = M.parId.eleve.get(x.eleveId), ey = M.parId.eleve.get(y.eleveId);
     if (ex.classe !== ey.classe) alertes.push(`${jourNom(x.jour)} ${hFr(x.debut)} : deux classes en même temps (${nomEleve(ex)} ${ex.classe} / ${nomEleve(ey)} ${ey.classe})`);
   }
-  // élève déjà suivi par une autre AESH au même moment ; élève sans cours à ce moment ; Q1/Q2 Pronote
+  const exclus = Xa.filter(x => x.type === 'eleves_exclus').flatMap(x => String(x.valeur).split(/[,;]/).map(s => sansAccent(s)).filter(Boolean));
   cr.forEach(c => {
     const e = M.parId.eleve.get(c.eleveId);
-    const autres = M.creneaux.filter(x => x.eleveId === c.eleveId && x.aeshId !== a.id && chevauche(x, c));
-    autres.forEach(x => alertes.push(`${jourNom(c.jour)} ${hFr(c.debut)}${libSem(c)} : ${nomEleve(e)} a déjà ${M.parId.aesh.get(x.aeshId)?.nom} à ce moment (doublon)`));
+    // C6 : doublon avec une autre AESH
+    M.creneaux.filter(x => x.eleveId === c.eleveId && x.aeshId !== a.id && chevauche(x, c))
+      .forEach(x => alertes.push(`C6 · ${jourNom(c.jour)} ${hFr(c.debut)}${libSem(c)} : ${nomEleve(e)} a déjà ${M.parId.aesh.get(x.aeshId)?.nom} à ce moment (doublon)`));
+    // C5 : cours Pronote
     if (e.cours.length) {
       const cours = e.cours.filter(k => k.jour === c.jour && (!k.per || k.per === sem) && t2m(k.debut) < t2m(c.fin) && t2m(c.debut) < t2m(k.fin));
       const enFace = cours.filter(k => !k.groupe || !c.groupe || k.groupe === c.groupe);
       if (!enFace.length) alertes.push(`${jourNom(c.jour)} ${hFr(c.debut)}${libSem(c)} : ${nomEleve(e)} n'a pas cours à ce moment d'après l'EDT de classe`);
-      else if (!c.groupe && enFace.every(k => k.groupe) && new Set(enFace.map(k => k.groupe)).size === 1) alertes.push(`${jourNom(c.jour)} ${hFr(c.debut)} : le cours de ${nomEleve(e)} n'a lieu qu'en ${enFace[0].groupe} (Pronote) : demi-case ${enFace[0].groupe}, pas une case pleine`);
+      else if (!c.groupe && enFace.every(k => k.groupe) && new Set(enFace.map(k => k.groupe)).size === 1) alertes.push(`C5 · ${jourNom(c.jour)} ${hFr(c.debut)} : le cours de ${nomEleve(e)} n'a lieu qu'en ${enFace[0].groupe} (Pronote) : demi-case ${enFace[0].groupe}, pas une case pleine`);
+      c._matiereCours = enFace.map(k => k.matiere).join(' ');
     }
+    // exceptions élève
+    Xe(e.id).forEach(x => {
+      const ici = `${jourNom(c.jour)} ${hFr(c.debut)}${libSem(c)} ${nomEleve(e)}`;
+      const mat = categorie(c.matiere || c._matiereCours || '');
+      if (x.type === 'jour_absent') { const d = demiJournee(x.valeur); if (d && dansDemiJournee(c, d)) alertes.push(`Exception · ${ici} : ne vient pas ${x.valeur}`); }
+      if (x.type === 'matin_seulement' && !estMatin(c)) alertes.push(`Exception · ${ici} : ne vient que le matin`);
+      if (x.type === 'apres_midi_seulement' && estMatin(c)) alertes.push(`Exception · ${ici} : ne vient que l'après-midi`);
+      if (x.type === 'matieres_seulement' && (c.matiere || c._matiereCours) && !listeMatieres(x.valeur).includes(mat)) alertes.push(`Exception · ${ici} : ${c.matiere || c._matiereCours}, alors que seulement ${x.valeur}`);
+      if (x.type === 'matieres_exclues' && listeMatieres(x.valeur).includes(mat)) alertes.push(`Exception · ${ici} : jamais en ${x.valeur}`);
+      if (x.type === 'pas_d_heures') alertes.push(`Exception · ${ici} : pas d'heures tant que la notification n'est pas valable`);
+    });
+    if (exclus.some(n => sansAccent(nomEleve(e)).includes(n))) alertes.push(`Exception · ${nomEleve(e)} (${e.classe}) ne doit pas être donné à ${a.nom}`);
   });
   // heures
   const pres = dureeUnique(cr);
   const totalTravail = pres + a.heuresCoordo + a.heuresAutres;
   ok.push(`Présence élèves : ${heuresFr(pres)}${a.heuresCoordo ? ` + coordination ${heuresFr(a.heuresCoordo)}` : ''}${a.heuresAutres ? ` + ULIS/SEGPA ${heuresFr(a.heuresAutres)}` : ''} = ${heuresFr(totalTravail)} pour une quotité de ${heuresFr(a.quotite)}`);
-  if (a.quotite != null && totalTravail > a.quotite + a.hsAutorise) alertes.push(`dépasse la quotité de ${heuresFr(totalTravail - a.quotite)}`);
-  if (a.quotite != null && totalTravail < a.quotite) infos.push(`il reste ${heuresFr(a.quotite - totalTravail)} à placer`);
-  if (pres > PRESENCE_MAX) alertes.push(`plus de ${PRESENCE_MAX} h de présence élèves`);
+  if (a.quotite != null && totalTravail > a.quotite + a.hsAutorise) alertes.push(`Quotité · dépassée de ${heuresFr(totalTravail - a.quotite)}`);
+  if (a.quotite != null && totalTravail < a.quotite) infos.push(`Quotité · il reste ${heuresFr(a.quotite - totalTravail)} à placer`);
+  if (pres > PRESENCE_MAX) alertes.push(`C2 · plus de ${PRESENCE_MAX} h de présence élèves`);
   const parEleve = groupBy(cr, c => c.eleveId);
   const parClasse = {};
   Object.entries(parEleve).forEach(([eid, L]) => {
     const e = M.parId.eleve.get(eid); const h = dureeUnique(L);
+    const xs = Xe(eid);
+    xs.filter(x => x.type === 'heures_avec').forEach(x => { const [qui, v] = String(x.valeur).split('='); if (sansAccent(a.nom).includes(sansAccent(qui).split(' ').pop()) && Math.abs(h - parseFloat(String(v).replace(',', '.'))) >= 0.25) alertes.push(`Exception · ${nomEleve(e)} (${e.classe}) doit avoir ${String(v).trim()} h avec ${a.nom}, ici ${heuresFr(h)}`); });
     if (e.type === 'Individuel') {
-      const autresH = M.creneaux.filter(c => c.eleveId === eid && c.aeshId !== a.id);
-      const parA = groupBy(autresH, c => c.aeshId); const hAutres = Object.values(parA).reduce((s, L2) => s + dureeUnique(L2), 0);
+      const parA = groupBy(M.creneaux.filter(c => c.eleveId === eid && c.aeshId !== a.id), c => c.aeshId);
+      const hAutres = Object.values(parA).reduce((s, L2) => s + dureeUnique(L2), 0);
       const tot = h + hAutres;
+      const reel = xs.find(x => x.type === 'heures_reelles'); const cible = reel ? parseFloat(String(reel.valeur).replace(',', '.')) : e.heures;
       const binome = Object.entries(parA).map(([aid, L2]) => `${M.parId.aesh.get(aid)?.nom} ${heuresFr(dureeUnique(L2))}`).join(', ');
-      const m = `${nomEleve(e)} (${e.classe}) · AESH-I · ${heuresFr(h)} avec ${a.nom}${binome ? ` (binôme ${binome})` : ''} · total ${heuresFr(tot)} pour ${heuresFr(e.heures)} notifiées`;
-      if (e.heures != null && Math.abs(tot - e.heures) >= 0.25) alertes.push(m + ' ⚠ pas exactement la notification'); else ok.push(m);
+      const m = `${nomEleve(e)} (${e.classe}) · AESH-I · ${heuresFr(h)} avec ${a.nom}${binome ? ` (binôme ${binome})` : ''} · total ${heuresFr(tot)} pour ${heuresFr(cible)} ${reel ? 'réelles (exception)' : 'notifiées'}`;
+      if (cible != null && Math.abs(tot - cible) >= 0.25) alertes.push('B1 · ' + m + ' ⚠ pas exactement les heures dues'); else ok.push(m);
     } else {
       (parClasse[e.classe] ||= []).push({ e, h });
-      if (h === 0.5) alertes.push(`${nomEleve(e)} (${e.classe}) n'est vu que 1 h tous les 15 jours : cette heure doit aller à son AESH principale`);
+      if (h === 0.5) alertes.push(`B3 · ${nomEleve(e)} (${e.classe}) n'est vu que 1 h tous les 15 jours par ${a.nom} : cette heure doit aller à son AESH principale`);
     }
   });
   Object.entries(parClasse).forEach(([cl, L]) => {
     const tot = dureeUnique(cr.filter(c => M.parId.eleve.get(c.eleveId).classe === cl && M.parId.eleve.get(c.eleveId).type !== 'Individuel'));
     const m = `${L.map(o => nomEleve(o.e)).join(', ')} (tous en ${cl}) · AESH-M · ${heuresFr(tot)} de présence dans la classe`;
-    if (tot < 2) infos.push(m + ' · moins de 2 h dans la classe (règle du 06/12 : 2 h minimum par AESH, sinon rien)'); else ok.push(m);
+    if (tot < 2) alertes.push('B3 · ' + m + ' · moins de 2 h par AESH dans la classe (B3, règle à confirmer par la coordinatrice)'); else ok.push(m);
   });
-  return [
-    `Vérification de l'EDT de ${a.nom}${proposition ? ` (proposition, mode ${mode})` : ' (EDT actuel du cockpit)'}`,
-    erreurs.length ? `Lignes non comprises :\n- ${erreurs.join('\n- ')}` : '',
-    `Journées :\n- ${parJour.join('\n- ')}`,
+  Xa.filter(x => x.type === 'note').forEach(x => infos.push(`Note : ${x.valeur || x.note}`));
+  return { nbAlertes: alertes.length, texte: [
+    `■ ${a.nom}${Xa.length ? ` (${Xa.length} exception(s) appliquée(s))` : ''}`,
+    `Journées :\n- ${parJourTxt.join('\n- ')}`,
     `À CORRIGER (${alertes.length}) :\n${alertes.length ? '- ' + alertes.join('\n- ') : '- rien'}`,
     infos.length ? `À regarder :\n- ${infos.join('\n- ')}` : '',
     `Bilan :\n- ${ok.join('\n- ')}`,
-    'Rappel : la vérification ne remplace pas le regard de la coordinatrice (souhaits personnels, Q1/Q2 voulus, matières prioritaires).',
-  ].filter(Boolean).join('\n\n');
+  ].filter(Boolean).join('\n') };
 }
-
 /* ---------- 11. remplacement ---------- */
 export function remplacement(M, { aesh, date, jusqu_au } = {}) {
   const a = exigerAesh(M, aesh);
@@ -470,4 +518,4 @@ export function requeteSql(db, sql) {
   return [columns.join(' | '), ...lim.map(r => r.map(v => v == null ? '' : String(v)).join(' | '))].join('\n') + (values.length > 300 ? `\n… ${values.length - 300} lignes de plus` : '');
 }
 
-function groupBy(L, f) { return L.reduce((o, x) => { (o[f(x)] ||= []).push(x); return o; }, {}); }
+export function groupBy(L, f) { return L.reduce((o, x) => { (o[f(x)] ||= []).push(x); return o; }, {}); }

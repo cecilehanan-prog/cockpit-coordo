@@ -82,6 +82,7 @@ CREATE TABLE dates_etab (date TEXT, fin TEXT, heure TEXT, titre TEXT, detail TEX
 CREATE TABLE vacances (nom TEXT, debut TEXT, fin TEXT);
 CREATE TABLE feries (nom TEXT, date TEXT);
 CREATE TABLE journal (date TEXT, type TEXT, texte TEXT);
+CREATE TABLE exceptions (id TEXT, cible TEXT, nom TEXT, ref_id TEXT, type TEXT, valeur TEXT, debut TEXT, fin TEXT, note TEXT, donnee_le TEXT);
 CREATE VIEW heures_par_aesh_eleve AS
   SELECT a.aesh_id, x.nom AS aesh, a.eleve_id, e.nom || ' ' || e.prenom AS eleve, e.classe, e.type, a.heures AS heures_affectees
   FROM affectations a JOIN aesh x ON x.id = a.aesh_id JOIN eleves e ON e.id = a.eleve_id WHERE e.actif = 1;
@@ -119,6 +120,7 @@ export function remplirBase(SQL, M) {
   ins('vacances', ['nom', 'debut', 'fin'], (M.calendrier.vacances || []).map(v => [v.nom, v.debut, v.fin]));
   ins('feries', ['nom', 'date'], (M.calendrier.feries || []).map(f => [f.nom, f.date]));
   ins('journal', ['date', 'type', 'texte'], M.journal.map(j => [j.date, j.type, j.texte]));
+  ins('exceptions', ['id', 'cible', 'nom', 'ref_id', 'type', 'valeur', 'debut', 'fin', 'note', 'donnee_le'], (M.exceptions || []).map(x => [x.id, x.cible, x.nom, x.refId, x.type, String(x.valeur ?? ''), x.debut || '', x.fin || '', x.note || '', x.donneeLe || '']));
   db.run('COMMIT');
   return db;
 }
