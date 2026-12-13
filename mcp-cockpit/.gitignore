@@ -1,0 +1,5 @@
+node_modules/
+paquet/
+dist/
+*.sqlite
+cockpit-pas_*.json
