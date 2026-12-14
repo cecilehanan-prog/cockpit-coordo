@@ -68,8 +68,9 @@ const tri = (a, b) => a.jour - b.jour || t2m(a.debut) - t2m(b.debut) || (a.group
 export function etatBase(M, cheminBase) {
   const act = M.eleves.filter(e => e.actif);
   return [
-    `Base faite à partir de : ${M.fichier}`,
-    `Export du cockpit enregistré le : ${M.exporteLe ? new Date(M.exporteLe).toLocaleString('fr-FR') : 'inconnu'}`,
+    `Base faite à partir du fichier : ${M.fichier}`,
+    `Fichier exporté le : ${M.fichierLe ? new Date(M.fichierLe).toLocaleString('fr-FR') : 'inconnu'}`,
+    `Dernière modification enregistrée dans le cockpit avant l'export : ${M.exporteLe ? new Date(M.exporteLe).toLocaleString('fr-FR') : 'inconnue'} (ce n'est PAS la date de l'export)`,
     cheminBase ? `Fichier SQLite local : ${cheminBase}` : '',
     `Année : ${M.annee} · aujourd'hui semaine ${quinzaineDe(M.calendrier, aujourdhui()) || '— (vacances ou calendrier vide)'}`,
     `${M.aesh.length} AESH, ${act.length} élèves suivis (${act.filter(e => e.type === 'Individuel').length} individuels, ${act.filter(e => e.type === 'Mutualisé').length} mutualisés), ${M.creneaux.length} créneaux, ${M.affectations.length} affectations, ${act.filter(e => e.cours.length).length} élèves avec EDT de classe.`,

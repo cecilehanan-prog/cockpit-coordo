@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "cockpit-coordo",
   "display_name": "Cockpit coordo AESH",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Lit le cockpit de coordination AESH (dernier « Exporter JSON ») dans une base SQLite locale, vérifie les EDT selon le règlement, fabrique grilles PDF et fichiers d'import. Ne modifie jamais le cockpit.",
   "long_description": "Claude peut répondre sur qui suit qui, les emplois du temps des AESH et des élèves, les heures dues et données, les remplacements, les créneaux libres, et vérifier une proposition d'EDT selon les règles de la coordination (pas de trou, pause déjeuner d'1 h, Q1/Q2, heures MDPH exactes). Tout reste sur cet ordinateur : la base est fabriquée à partir du fichier exporté par le cockpit. Rien n'est jamais modifié dans le cockpit. Les adresses, téléphones, responsables, suivis médicaux et profils ne sont pas lus.",
   "author": {

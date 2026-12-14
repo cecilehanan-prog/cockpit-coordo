@@ -26,7 +26,9 @@ export function lireExport(fichier) {
   if (!brut || !Array.isArray(brut.eleves) || !Array.isArray(brut.aesh)) {
     throw new Error(`Le fichier ${path.basename(fichier)} n'est pas un export complet du cockpit (il faut « Données & exports › Exporter JSON », pas un fichier de mise à jour).`);
   }
-  return modele(brut, fichier);
+  const m = modele(brut, fichier);
+  m.fichierLe = fs.statSync(fichier).mtime.toISOString();
+  return m;
 }
 
 // Modèle propre, sans les champs sensibles
@@ -102,7 +104,7 @@ export function remplirBase(SQL, M) {
     st.free();
   };
   db.run('BEGIN');
-  ins('infos', ['cle', 'valeur'], [['fichier_source', path.basename(M.fichier)], ['exporte_le', M.exporteLe], ['annee', M.annee],
+  ins('infos', ['cle', 'valeur'], [['fichier_source', path.basename(M.fichier)], ['fichier_exporte_le', M.fichierLe || ''], ['derniere_modif_cockpit', M.exporteLe], ['annee', M.annee],
     ['ref_lundi', M.calendrier.refLundi || ''], ['ref_q', M.calendrier.refQ || ''], ['base_faite_le', new Date().toISOString()]]);
   ins('aesh', ['id', 'nom', 'site', 'quotite', 'statut', 'heures_coordo', 'heures_autres', 'longue_duree', 'date_sortie', 'absence_debut', 'absence_fin', 'dispositif', 'email', 'remarques', 'hs_autorise'],
     M.aesh.map(a => [a.id, a.nom, a.site, a.quotite, a.statut, a.heuresCoordo, a.heuresAutres, a.longueDuree, a.dateSortie, a.absenceDebut, a.absenceFin, a.dispositif, a.email, a.remarques, a.hsAutorise]));
