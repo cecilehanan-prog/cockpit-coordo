@@ -1235,6 +1235,7 @@ function chevauchements() {
 }
 
 /* ====================== CHARTS (SVG) ====================== */
+const DONUT_TAILLE = 150; // 18/12 (Hanan) : tous les donuts ont le même diamètre, partout
 function donut(parts, size = 150, centre) {
   const tot = parts.reduce((s, p) => s + p.v, 0) || 1; let acc = 0; const r = 60, cx = 75, cy = 75;
   let d = '';
@@ -1244,7 +1245,7 @@ function donut(parts, size = 150, centre) {
     if (p.v === tot) { d += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${p.c}" stroke-width="22"/>`; return; }
     d += `<path d="M${cx + r * Math.cos(a0)} ${cy + r * Math.sin(a0)} A${r} ${r} 0 ${big} 1 ${cx + r * Math.cos(a1)} ${cy + r * Math.sin(a1)}" fill="none" stroke="${p.c}" stroke-width="22"><title>${esc(p.l)} : ${p.v}</title></path>`;
   });
-  return `<div style="display:flex;gap:14px;align-items:center"><svg viewBox="0 0 150 150" width="${size}" height="${size}">${d}<text x="75" y="80" text-anchor="middle" font-size="20" font-weight="700" fill="#1B2430">${centre != null ? centre : Math.round(tot * 100) / 100}</text></svg>
+  return `<div style="display:flex;gap:14px;align-items:center"><svg viewBox="0 0 150 150" width="${DONUT_TAILLE}" height="${DONUT_TAILLE}" style="flex:none;width:${DONUT_TAILLE}px;height:${DONUT_TAILLE}px">${d}<text x="75" y="80" text-anchor="middle" font-size="20" font-weight="700" fill="#1B2430">${centre != null ? centre : Math.round(tot * 100) / 100}</text></svg>
   <div class="small">${parts.map(p => p.href ? `<a href="${p.href}" style="display:block;color:inherit;text-decoration:none;cursor:pointer" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'"><span class="dot" style="background:${p.c}"></span>${esc(p.l)} <b>${p.txt != null ? p.txt : p.v}</b></a>` : `<div><span class="dot" style="background:${p.c}"></span>${esc(p.l)} <b>${p.txt != null ? p.txt : p.v}</b></div>`).join('')}</div></div>`;
 }
 function hbars(rows, opts = {}) { // rows: {l, segs:[{v,c,t}], max, right}
