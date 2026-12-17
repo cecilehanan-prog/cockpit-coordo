@@ -39,6 +39,7 @@ export function modele(S, fichier = '') {
     dateSortie: a.dateSortie || null, absenceDebut: a.absenceDebut || null, absenceFin: a.absenceFin || null,
     dispositif: a.dispositif || '', email: a.email || '', remarques: a.remarques || '',
     hsAutorise: (a.hs && a.hs.autorise) || 0,
+    coordoCreneaux: (a.coordoCreneaux || []).filter(x => x && x.debut && x.fin).map(x => ({ jour: +x.jour, debut: x.debut, fin: x.fin, groupe: x.groupe || '' })), // temps de coordination placé dans l'EDT (travaillé)
     souhaits: a.souhaits ? { joursOff: a.souhaits.joursOff || [], debut: a.souhaits.debut || '', fin: a.souhaits.fin || '', note: a.souhaits.note || '' } : null,
   }));
   const eleves = S.eleves.map(e => ({

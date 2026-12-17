@@ -5,7 +5,8 @@ import path from 'node:path';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { t2m, hFr, heuresFr, dureeUnique, jourNom, semestreDe, aujourdhui, m2t } from './temps.js';
 import { nomEleve, sansAccent } from './charger.js';
-import { groupBy } from './outils.js';
+import { groupBy, coordoAesh } from './outils.js';
+const COULEUR_COORDO = '#E0A526'; // même jaune que le cockpit (donut, fiche AESH)
 
 // mêmes couleurs que le cockpit (js/app.js : PALETTE, CLASSE_COLOR_OVERRIDES)
 const PALETTE = ['#2F4A8A', '#1C8C7A', '#6D4BB5', '#C8443C', '#D98F17', '#2E8B57', '#B5405F', '#3C7FB1', '#7A6C2F', '#8A2F6E', '#1F7A8C', '#A0522D', '#4B6A2F', '#5A5AA0', '#C06030', '#2F8A8A'];
@@ -46,7 +47,7 @@ export async function fabriquerGrille(M, a, { version = '', dossier, date } = {}
   const coordo = a.heuresCoordo ? ` (${heuresFr(a.quotite - a.heuresCoordo)} élèves + ${heuresFr(a.heuresCoordo)} de coordination)` : '';
   const [prenom, ...nom] = a.nom.split(' ');
   texte(`${prenom} ${nom.join(' ').toUpperCase()} · ${heuresFr(a.quotite)}${coordo}`, marge, H - marge - 12, 14, FB);
-  const fins = [1, 2, 3, 4, 5].map(j => { const L = cr.filter(c => c.jour === j); return L.length ? `${jourNom(j).slice(0, 3)} ${hFr(m2t(Math.max(...L.map(c => t2m(c.fin)))))}` : `${jourNom(j).slice(0, 3)} —`; });
+  const fins = [1, 2, 3, 4, 5].map(j => { const L = cr.concat(coordoAesh(M, a.id)).filter(c => c.jour === j); return L.length ? `${jourNom(j).slice(0, 3)} ${hFr(m2t(Math.max(...L.map(c => t2m(c.fin)))))}` : `${jourNom(j).slice(0, 3)} —`; });
   texte(`${version || 'EDT actuel du cockpit'} · fins de journée : ${fins.join(' · ')}`, marge, H - marge - 27, 9, F, GRIS_CLAIR);
   texte(`Présence élèves ${heuresFr(dureeUnique(cr))} · fait le ${new Date().toLocaleDateString('fr-FR')}`, W - marge - 200, H - marge - 12, 8, F, GRIS_CLAIR);
 
@@ -98,6 +99,17 @@ export async function fabriquerGrille(M, a, { version = '', dossier, date } = {}
     ].filter(l => l[0]);
     const max = Math.max(1, Math.floor((h - 3) / (taille + 1.2)));
     lignes.slice(0, max).forEach(([t, f], i) => texte(t, x0 + 4.5, y1 - 2 - (i + 1) * (taille + 1.2) + 1.5, taille, f));
+  });
+
+  // cases de coordination (temps de travail sans élève, fiche AESH du cockpit) : jaune, comme dans le cockpit
+  coordoAesh(M, a.id).forEach(c => {
+    const demi = c.groupe === 'Q1' ? 0 : c.groupe === 'Q2' ? 1 : null;
+    const x0 = gauche + (c.jour - 1) * lc + 1.5 + (demi === 1 ? lc / 2 : 0), w = (demi === null ? lc : lc / 2) - 3;
+    const y1 = y(t2m(c.debut)) - 1, y0 = y(t2m(c.fin)) + 1, h = y1 - y0;
+    page.drawRectangle({ x: x0, y: y0, width: w, height: h, color: pastel(COULEUR_COORDO) });
+    page.drawRectangle({ x: x0, y: y0, width: 2.5, height: h, color: fonce(COULEUR_COORDO) });
+    const taille = demi === null ? 6.6 : 5.8;
+    [['Coordination', FB], [`${hFr(c.debut)}${c.groupe ? ' · ' + c.groupe : ''}`, F]].slice(0, Math.max(1, Math.floor((h - 3) / (taille + 1.2)))).forEach(([t, f], i) => texte(t, x0 + 4.5, y1 - 2 - (i + 1) * (taille + 1.2) + 1.5, taille, f));
   });
 
   // ---- légende

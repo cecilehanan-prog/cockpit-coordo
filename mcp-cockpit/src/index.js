@@ -16,7 +16,7 @@ import { fabriquerGrille } from './grille.js';
 import { fabriquerImport } from './import.js';
 import { appliquer } from './changements.js';
 
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const deplier = p => (p || '').replace(/^~(?=$|\/)/, os.homedir()).replace(/\$\{HOME\}/g, os.homedir());
 const DOSSIER_EXPORTS = deplier(process.env.COCKPIT_EXPORTS || path.join(os.homedir(), 'Downloads'));
 const DOSSIER_BASE = deplier(process.env.COCKPIT_BASE || path.join(os.homedir(), 'Cockpit-base'));

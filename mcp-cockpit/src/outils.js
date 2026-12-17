@@ -58,6 +58,10 @@ const estSegpa = a => /segpa/i.test(a.dispositif + ' ' + a.remarques);
 const estUlis = a => /ulis/i.test(a.dispositif + ' ' + a.remarques);
 
 const creneauxAesh = (M, id) => M.creneaux.filter(c => c.aeshId === id);
+// Créneaux de coordination de l'AESH (fiche AESH du cockpit) : du temps travaillé, sans élève. Ils comptent pour les journées
+// (pause, trous, amplitude) et rendent l'AESH occupée, mais jamais dans les heures élèves.
+export const coordoAesh = (M, id) => ((M.parId.aesh.get(id) || {}).coordoCreneaux || []).map((x, i) => ({ id: 'coordo:' + id + ':' + i, aeshId: id, eleveId: null, coordo: true, jour: x.jour, debut: x.debut, fin: x.fin, groupe: x.groupe || '', matiere: 'Coordination', salle: '' }));
+const occupAesh = (M, id) => creneauxAesh(M, id).concat(coordoAesh(M, id));
 const creneauxEleve = (M, id) => M.creneaux.filter(c => c.eleveId === id);
 const dansSemaine = (c, w) => !w || semainesDe(c).includes(w);
 export const libSem = c => c.groupe ? ` (${c.groupe})` : '';
@@ -119,9 +123,9 @@ export function quiSuitQui(M, { aesh, eleve, classe } = {}) {
 /* ---------- 4. EDT d'une AESH ---------- */
 export function edtAesh(M, { aesh, semaine } = {}) {
   const a = exigerAesh(M, aesh);
-  const cr = creneauxAesh(M, a.id).filter(c => dansSemaine(c, semaine)).sort(tri);
+  const cr = occupAesh(M, a.id).filter(c => dansSemaine(c, semaine)).sort(tri);
   const parJour = groupBy(cr, c => c.jour);
-  const lignes = [1, 2, 3, 4, 5].map(j => `${jourNom(j)} :\n` + ((parJour[j] || []).map(c => '  ' + lib(M, c)).join('\n') || '  —'));
+  const lignes = [1, 2, 3, 4, 5].map(j => `${jourNom(j)} :\n` + ((parJour[j] || []).map(c => '  ' + (c.coordo ? `${hFr(c.debut)}-${hFr(c.fin)}${c.groupe ? ' (' + c.groupe + ')' : ''} · COORDINATION (temps de travail, sans élève)` : lib(M, c))).join('\n') || '  —'));
   const pres = dureeUnique(creneauxAesh(M, a.id));
   return `EDT de ${a.nom} · quotité ${heuresFr(a.quotite)}${a.heuresCoordo ? ` (dont ${heuresFr(a.heuresCoordo)} de coordination)` : ''}${semaine ? ' · semaine ' + semaine : ' · Q1 et Q2'}\nPrésence élèves dans l'EDT : ${heuresFr(pres)} par semaine en moyenne\n${lignes.join('\n')}`;
 }
@@ -290,8 +294,9 @@ function verifierUne(M, Morig, a, iso, estChangement) {
   const finMax = Object.assign({}, ...Xa.filter(x => x.type === 'fin_max').map(x => parJour(x.valeur)));
   const pauseMin = Object.assign({}, ...Xa.filter(x => x.type === 'pause_min').map(x => { const o = parJour(x.valeur); Object.keys(o).forEach(k => o[k] = parseInt(o[k], 10) || 50); return o; }));
   const parJourTxt = [];
+  const crJ = cr.concat(coordoAesh(M, a.id)); // journées : la coordination est du temps travaillé
   [1, 2, 3, 4, 5].forEach(j => {
-    const res = ['Q1', 'Q2'].map(w => analyseJour(cr.filter(c => c.jour === j && dansSemaine(c, w)), pauseMin[j] || 50));
+    const res = ['Q1', 'Q2'].map(w => analyseJour(crJ.filter(c => c.jour === j && dansSemaine(c, w)), pauseMin[j] || 50));
     if (!res[0] && !res[1]) { parJourTxt.push(`${jourNom(j)} : non travaillé`); return; }
     const egal = JSON.stringify(res[0] && res[0].iv) === JSON.stringify(res[1] && res[1].iv);
     const decrit = (r, w) => !r ? `${w} non travaillé` : `${w ? w + ' : ' : ''}${hFr(m2t(r.deb))} → ${hFr(m2t(r.fin))}${r.pause ? ', pause ' + txtG(r.pause) : ''}${r.trous.length ? ', TROU ' + r.trous.map(txtG).join(' et ') : ''}`;
@@ -416,7 +421,7 @@ export function remplacement(M, { aesh, date, jusqu_au } = {}) {
     mes.forEach(c => {
       const e = M.parId.eleve.get(c.eleveId);
       const cand = presentes.map(x => {
-        const leur = creneauxAesh(M, x.id).filter(k => k.jour === j && dansSemaine(k, w));
+        const leur = occupAesh(M, x.id).filter(k => k.jour === j && dansSemaine(k, w));
         if (leur.some(k => t2m(k.debut) < t2m(c.fin) && t2m(c.debut) < t2m(k.fin))) return null;
         if (dispositifs(x) && !new RegExp(dispositifs(x), 'i').test(e.dispositif + ' ' + e.classe)) return null; // AESH SEGPA / ULIS : seulement leur dispositif
         const avant = leur.some(k => t2m(k.fin) <= t2m(c.debut)), apres = leur.some(k => t2m(k.debut) >= t2m(c.fin));
@@ -463,7 +468,7 @@ export function creneauxLibres(M, { aesh, eleve, semaine, date } = {}) {
     const lignes = libres.sort((p, q) => prioMatiere(p.k.matiere) - prioMatiere(q.k.matiere) || p.k.jour - q.k.jour || t2m(p.k.debut) - t2m(q.k.debut)).map(l => {
       const w = l.sem.size === 2 ? '' : [...l.sem][0];
       const test = { jour: l.k.jour, debut: l.k.debut, fin: l.k.fin, groupe: w };
-      const dispo = M.aesh.filter(x => !absenteLe(M, x, aujourdhui()) && !estSegpa(x) && !creneauxAesh(M, x.id).some(c => chevauche(c, test)) && creneauxAesh(M, x.id).some(c => c.jour === l.k.jour && dansSemaine(c, w || null)));
+      const dispo = M.aesh.filter(x => !absenteLe(M, x, aujourdhui()) && !estSegpa(x) && !occupAesh(M, x.id).some(c => chevauche(c, test)) && creneauxAesh(M, x.id).some(c => c.jour === l.k.jour && dansSemaine(c, w || null)));
       return `- ${jourNom(l.k.jour)} ${hFr(l.k.debut)}-${hFr(l.k.fin)}${w ? ' (' + w + ')' : ''} · ${l.k.matiere}${l.k.prof ? ' · ' + l.k.prof : ''}${l.k.salle ? ' · ' + l.k.salle : ''} · AESH libres et sur place ce jour-là : ${dispo.map(x => x.nom).join(', ') || 'aucune'}`;
     });
     return `Cours de ${nomEleve(e)} (${e.classe}) SANS AESH, matières prioritaires d'abord (français, maths, HG, langues…) :\n${lignes.join('\n') || '- aucun : tous ses cours ont une AESH'}`;
@@ -472,7 +477,7 @@ export function creneauxLibres(M, { aesh, eleve, semaine, date } = {}) {
   const out = [`Créneaux libres de ${a.nom} (entre 8h10 et 16h55, mercredi jusqu'à 12h05)`];
   [1, 2, 3, 4, 5].forEach(j => {
     const parts = ['Q1', 'Q2'].filter(w => !semaine || w === semaine).map(w => {
-      const iv = fusion(creneauxAesh(M, a.id).filter(c => c.jour === j && dansSemaine(c, w)));
+      const iv = fusion(occupAesh(M, a.id).filter(c => c.jour === j && dansSemaine(c, w)));
       const borneFin = j === 3 ? t2m('12:05') : t2m('16:55'); let t = t2m('08:10'); const L = [];
       iv.forEach(([d, f]) => { if (d - t > RECRE_MAX) L.push([t, Math.min(d, borneFin)]); t = Math.max(t, f); });
       if (borneFin - t > RECRE_MAX) L.push([t, borneFin]);
