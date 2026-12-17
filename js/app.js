@@ -984,7 +984,7 @@ function renduBientot() { if (renduPrevu) return; renduPrevu = setTimeout(() => 
 window.printEdt = id => {
   const a = aesh(id); if (!a) return;
   const affs = affOfAesh(a).map(x => ({ ...x, e: eleve(x.eleveId) })).sort((p, q) => q.heures - p.heures);
-  const bl = S.creneaux.filter(x => x.aeshId === id).map(cr => { const blk = crBlock(cr, 'aesh'); if (!blk) return null; blk.sub = cr.matiere || ''; return blk; }).filter(Boolean);
+  const bl = S.creneaux.filter(x => x.aeshId === id).map(cr => { const blk = crBlock(cr, 'aesh'); if (!blk) return null; blk.sub = cr.matiere || ''; return blk; }).filter(Boolean).concat(coordoBlocks(a));
   const conflits = chevauchements().filter(x => x.type === 'aesh' && x.id === id);
   const conflictIds = new Set(conflits.flatMap(x => [x.a.id, x.b.id]));
   const rows = affs.map(x => { const autres = affOf(x.e).filter(z => z.aeshId !== id && z.heures > 0).map(z => `${aesh(z.aeshId).nom} (${hf(z.heures)})`);
@@ -2600,6 +2600,17 @@ function weekGrid(blocks, big = false, onclickFn = 'editCreneau', conflictIds = 
     return `<div class="blk ${big ? 'big' : ''}${isSplit ? ' split' : ''}" style="${side};top:${top}px;height:${h - 2}px;background:${pastelFond(b.c)};--c:${pastelBord(b.c)};${cf ? 'outline:3px solid var(--bad);outline-offset:-3px' : ''}${b.remplace ? `opacity:.6;border:2px dashed ${pastelBord(b.c)}` : ''}" title="${esc(b.title)}${cf ? ' ⚠ chevauchement' : ''}" onclick="${onclickFn}('${b.id}')">${cf ? '⚠ ' : ''}${esc(b.label)}${big && b.sub ? `<br><span style="opacity:.85">${esc(b.sub)}</span>` : ''}</div>`; }).join('')}</div>`; }).join('')}<div class="hours" style="--h:${H}px">${hours.join('')}</div></div>`;
 }
 const crBlock = (cr, mode) => { const e = eleve(cr.eleveId), a = aesh(cr.aeshId); if (!e || !a) return null; const g = cr.groupe ? ` (${cr.groupe})` : ''; const r = mode === 'aesh' && cr.remplacantId ? aesh(cr.remplacantId) : null; const rSuffix = r ? ` → remplacé par ${r.nom}` : ''; return { id: cr.id, jour: cr.jour, debut: cr.debut, fin: cr.fin, groupe: cr.groupe, remplace: !!r, c: classeColor(e.classe), title: `${e.nom} ${e.prenom} (${e.classe}${libDisp(e) ? ', ' + libDisp(e) : ''})${g} · ${a.nom} · ${cr.debut}-${cr.fin}${rSuffix}`, sub: [cr.matiere, cr.salle].filter(Boolean).join(' · '), label: (mode === 'aesh' ? `${e.prenom} ${e.classe}` : mode === 'eleve' ? a.nom : `${ini(a)} · ${e.prenom}`) + g + (r ? ` ↪${ini(r)}` : '') }; };
+// Créneaux de coordination d'une AESH (a.coordoCreneaux : [{ jour, debut, fin, groupe }]) : temps de travail, déjà compté
+// dans la quotité via heuresCoordo ; affichés en jaune « Coordination » dans ses emplois du temps. Changent chaque année.
+const coordoBlocks = a => ((a && a.coordoCreneaux) || []).map((x, i) => ({ id: 'coordo:' + a.id + ':' + i, jour: +x.jour, debut: x.debut, fin: x.fin, groupe: x.groupe || '', c: COULEUR_COORDO, title: `Coordination AESH · ${a.nom} · ${JOURS_LONGS[x.jour - 1] || ''} ${x.debut}-${x.fin}${x.groupe ? ' (' + x.groupe + ')' : ''}`, sub: 'temps de coordination', label: 'Coordination' + (x.groupe ? ` (${x.groupe})` : '') }));
+const coordoTxt = a => ((a && a.coordoCreneaux) || []).map(x => `${JOURS_LONGS[x.jour - 1]} ${x.debut}-${x.fin}${x.groupe ? ' ' + x.groupe : ''}`).join(' ; ');
+function lireCoordo(txt) { // « mardi 13:00-13:55 ; jeudi 8h10-9h05 Q1 » → liste, ou null si illisible
+  const L = []; for (const part of String(txt || '').split(/[;,\n]+/).map(t => t.trim()).filter(Boolean)) {
+    const m = part.match(/^(lundi|mardi|mercredi|jeudi|vendredi)\s+(\d{1,2})\s*[h:]\s*(\d{2})\s*(?:-|–|à|a)\s*(\d{1,2})\s*[h:]\s*(\d{2})(?:\s*\(?\s*(Q1|Q2)\s*\)?)?$/i); if (!m) return null;
+    const p2 = n => String(n).padStart(2, '0'); const debut = p2(m[2]) + ':' + m[3], fin = p2(m[4]) + ':' + m[5]; if (t2m(fin) <= t2m(debut)) return null;
+    L.push({ jour: JOURS_LONGS.indexOf(m[1].toLowerCase()) + 1, debut, fin, ...(m[6] ? { groupe: m[6].toUpperCase() } : {}) }); }
+  return L; }
+const estCoordoId = id => typeof id === 'string' && id.startsWith('coordo:');
 function pagePlanning() {
   setTitle('EDT');
   const classesUtiles = [...new Set(S.creneaux.map(x => eleve(x.eleveId)?.classe).filter(Boolean))].sort();
@@ -2614,7 +2625,7 @@ function pagePlanning() {
       const ids = elevesDe(c).map(e => e.id); const bl = S.creneaux.filter(x => ids.includes(x.eleveId)).map(x => crBlock(x, 'classe')).filter(Boolean);
       if (!bl.length) return ''; return `<div class="mini"><div class="h"><b>${esc(c.nom)}</b><span class="small muted">${ids.length} suivi${ids.length > 1 ? 's' : ''} · ${hf(dureeUnique(bl))}</span></div>${weekGrid(bl, false, 'voirFicheCreneau')}</div>`; }).join('')}</div>`;
   } else if (view.planning === 'aesh') {
-    body = `<div class="pano">${sortAesh(equipe().filter(a => !view.planningSite || aeshSites(a).has(view.planningSite))).map(a => { const bl = S.creneaux.filter(x => x.aeshId === a.id).map(x => crBlock(x, 'aesh')).filter(Boolean); const c = charge(a);
+    body = `<div class="pano">${sortAesh(equipe().filter(a => !view.planningSite || aeshSites(a).has(view.planningSite))).map(a => { const bl = S.creneaux.filter(x => x.aeshId === a.id).map(x => crBlock(x, 'aesh')).filter(Boolean).concat(coordoBlocks(a)); const c = charge(a);
       return `<div class="mini"><div class="h"><b style="white-space:nowrap"><span class="dot" style="background:${couleurAesh(a)}"></span>${esc(a.nom)}</b><span class="small muted">${hf(dureeUnique(bl))} planifiées / ${hf(c.tot)} affectées</span></div>${weekGrid(bl, false, 'voirFicheCreneau')}</div>`; }).join('')}</div>`;
   } else {
     body = `<div class="pano">${sortEleves(S.eleves.filter(e => isActive(e) && (!view.planningSite || e.site === view.planningSite))).map(e => { const bl = S.creneaux.filter(x => x.eleveId === e.id).map(x => crBlock(x, 'eleve')).filter(Boolean); if (!bl.length) return '';
@@ -2622,7 +2633,7 @@ function pagePlanning() {
   }
   $('#page').innerHTML = `<div class="print-title">Planning — vue par ${view.planning}</div>${seg}${legend}${body}`;
 }
-window.voirFicheCreneau = id => { const c = S.creneaux.find(x => x.id === id); if (c) location.hash = view.planning === 'aesh' ? '#/aesh/' + c.aeshId : '#/eleves/' + c.eleveId; };
+window.voirFicheCreneau = id => { if (estCoordoId(id)) { location.hash = '#/aesh/' + id.split(':')[1]; return; } const c = S.creneaux.find(x => x.id === id); if (c) location.hash = view.planning === 'aesh' ? '#/aesh/' + c.aeshId : '#/eleves/' + c.eleveId; };
 window.setView = (k, v) => { view[k] = v; render(); };
 window.triValidite = () => { view.sort = view.sort === 'validite' ? 'validite-inv' : 'validite'; render(); };
 function conflit(aeshId, eleveId, jour, d, f, ignoreId, groupe) {
@@ -2648,6 +2659,7 @@ window.proposerCreneaux = async () => {
   commit('planning', `${n} créneaux proposés automatiquement`); toast(`${n} créneaux ajoutés`);
 };
 window.editCreneau = (id, presets = {}) => {
+  if (estCoordoId(id)) { editAesh(id.split(':')[1]); return; } // bloc « Coordination » : se règle dans la fiche AESH
   const c = id ? S.creneaux.find(x => x.id === id) : { jour: 1, debut: '08:00', fin: '10:00', ...presets };
   modal(`<h2>${id ? 'Modifier' : 'Nouveau'} créneau</h2><div class="form-grid">
     <label class="f">Élève<select name="eleveId" onchange="majPropositions()">${sortEleves(S.eleves.filter(isActive)).map(e => `<option value="${e.id}" ${c.eleveId === e.id ? 'selected' : ''}>${esc(e.nom)} ${esc(e.prenom)} — ${e.classe}</option>`).join('')}</select></label>
@@ -2969,6 +2981,7 @@ window.editAesh = id => {
     <label class="f">Sortie de l'équipe le <span class="small muted">démission, mutation, fin de contrat : à partir de cette date, elle n'est plus comptée nulle part (l'historique est gardé)</span><input type="date" name="dateSortie" value="${a.dateSortie || ''}"></label>
     <label class="f">Heures collectives (h) <span class="small muted">hors élève individuel — ex. ULIS, SEGPA</span>${champH('name="heuresAutres"', a.heuresAutres)}</label>
     <label class="f">Heures de coordination (h) <span class="small muted">travaillées en coordo : comptées dans ses heures, plus « disponibles »</span>${champH('name="heuresCoordo"', a.heuresCoordo)}</label>
+    <label class="f">Créneau de coordination <span class="small muted">jour et heures, ex. « mardi 13:00-13:55 » ; plusieurs : séparer par « ; » ; ajouter Q1 ou Q2 si une semaine sur deux</span><input type="text" name="coordoCreneaux" value="${esc(coordoTxt(a))}" placeholder="mardi 13:00-13:55" autocomplete="off"></label>
     <label class="f">Dispositif <span class="small muted">seules les AESH ULIS suivent les élèves ULIS du collège, seules les AESH SEGPA les élèves SEGPA</span><select name="dispositif"><option value="">Aucun (élèves en ordinaire)</option>${DISPOSITIFS.map(x => `<option ${a.dispositif === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     <label class="f">E-mail<input type="email" name="email" value="${esc(a.email)}"></label>
     <label class="f">Couleur<input type="color" name="couleur" value="${a.couleur}" style="height:36px;width:100%"></label>
@@ -2978,8 +2991,8 @@ window.editAesh = id => {
       <select id="attach-eleve-select" style="width:auto">${dispo.length ? dispo.map(e => `<option value="${e.id}">${esc(e.nom)} ${esc(e.prenom)} — ${esc(e.classe)}</option>`).join('') : '<option value="">Aucun élève disponible</option>'}</select>
       <span style="width:170px;display:inline-block">${champH('id="attach-eleve-heures" placeholder="heures / semaine"', null)}</span>
       <button type="button" class="btn sm" onclick="attacherEleve('${id}')">+ Rattacher</button></div>`; })() : ''}`,
-    d => { if (!d.nom.trim()) { alert('Nom obligatoire'); return false; } if (Number.isNaN(num(d.quotite)) || Number.isNaN(num(d.heuresAutres)) || Number.isNaN(num(d.heuresCoordo))) { alert(H_ILLISIBLE); return false; } const nomParts = d.nom.trim().split(' '); const nomFmt = nomParts.length > 1 ? nomParts[0] + ' ' + nomParts.slice(1).join(' ').toUpperCase() : nomParts[0];
-      const obj = { nom: nomFmt, site: d.site, quotite: num(d.quotite), statut: d.statut, absenceDebut: d.statut !== 'Actif' ? (d.absenceDebut || null) : null, absenceFin: d.statut !== 'Actif' ? (d.absenceFin || null) : null, heuresAutres: num(d.heuresAutres), heuresCoordo: num(d.heuresCoordo), longueDuree: !!d.longueDuree, dispositif: d.dispositif || '', email: d.email.trim(), couleur: d.couleur, remarques: d.remarques, dateSortie: d.dateSortie || null };
+    d => { if (!d.nom.trim()) { alert('Nom obligatoire'); return false; } if (Number.isNaN(num(d.quotite)) || Number.isNaN(num(d.heuresAutres)) || Number.isNaN(num(d.heuresCoordo))) { alert(H_ILLISIBLE); return false; } const coordoCr = lireCoordo(d.coordoCreneaux); if (!coordoCr) { alert('Créneau de coordination illisible. Écris par exemple : mardi 13:00-13:55'); return false; } const nomParts = d.nom.trim().split(' '); const nomFmt = nomParts.length > 1 ? nomParts[0] + ' ' + nomParts.slice(1).join(' ').toUpperCase() : nomParts[0];
+      const obj = { nom: nomFmt, site: d.site, quotite: num(d.quotite), statut: d.statut, absenceDebut: d.statut !== 'Actif' ? (d.absenceDebut || null) : null, absenceFin: d.statut !== 'Actif' ? (d.absenceFin || null) : null, heuresAutres: num(d.heuresAutres), heuresCoordo: num(d.heuresCoordo), coordoCreneaux: coordoCr, longueDuree: !!d.longueDuree, dispositif: d.dispositif || '', email: d.email.trim(), couleur: d.couleur, remarques: d.remarques, dateSortie: d.dateSortie || null };
       if (id) { const chg = a.quotite !== obj.quotite ? ` (quotité ${a.quotite ?? '—'} → ${obj.quotite ?? '—'})` : ''; const dchg = a.dispositif !== obj.dispositif ? ` (dispositif ${a.dispositif || 'aucun'} → ${obj.dispositif || 'aucun'})` : ''; const avantAbs = !!absenceOuverte(a.id); const schg = (a.dateSortie || null) !== obj.dateSortie ? (obj.dateSortie ? ` (sortie de l'équipe le ${frDate(obj.dateSortie)})` : ' (date de sortie retirée)') : ''; const etaitSortie = sortieAesh(a); Object.assign(a, obj); if (etaitSortie && !sortieAesh(a)) restaurerSortie(a); else if (sortieAesh(a)) archiverSorties(S); syncAbsence(a); if (avantAbs !== !!absenceOuverte(a.id)) setTimeout(() => publierAuto(), 300); const nb = synchroDispositifs(); commit('aesh', `${a.nom} modifié${chg}${dchg}${schg}${nb ? ' — élèves ULIS / SEGPA rattachés automatiquement' : ''}`); }
       else { const n = { id: uid('a'), ...obj }; S.aesh.push(n); const nb = synchroDispositifs(); commit('aesh', `AESH ajouté : ${n.nom}${nb ? ' — élèves ULIS / SEGPA rattachés automatiquement' : ''}`); location.hash = '#/aesh/' + n.id; } },
     id ? async () => { if (!(await demander(`Supprimer ${a.nom} et toutes ses affectations ?`, { ok: 'Supprimer', danger: true }))) return; S.creneaux = S.creneaux.filter(x => x.aeshId !== id); S.aesh = S.aesh.filter(x => x.id !== id); synchroDispositifs(); S.affectations = S.affectations.filter(x => x.aeshId !== id); commit('aesh', `AESH supprimé : ${a.nom}`); location.hash = '#/aesh'; } : null);
@@ -3080,7 +3093,7 @@ function remplacementsEnCoursCard(a) {
 function ficheAesh(id) {
   const a = aesh(id); if (!a) { location.hash = '#/aesh'; return; }
   const c = charge(a); const affs = ordreFige('aesh-eleves', affOfAesh(a).map(x => ({ ...x, e: eleve(x.eleveId) })).sort((p, q) => (q.heures || 0) - (p.heures || 0) || String(p.e.nom).localeCompare(String(q.e.nom), 'fr') || String(p.e.prenom).localeCompare(String(q.e.prenom), 'fr')), x => x.eleveId);
-  const bl = S.creneaux.filter(x => x.aeshId === id).map(x => crBlock(x, 'aesh')).filter(Boolean);
+  const bl = S.creneaux.filter(x => x.aeshId === id).map(x => crBlock(x, 'aesh')).filter(Boolean).concat(coordoBlocks(a));
   const planned = dureeUnique(bl);
   const conflits = chevauchements().filter(x => x.type === 'aesh' && x.id === id);
   const conflictIds = new Set(conflits.flatMap(x => [x.a.id, x.b.id]));
