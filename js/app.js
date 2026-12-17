@@ -2482,7 +2482,7 @@ function pageSynthese() {
   </div>
   <div class="grid g3" style="margin-bottom:14px">
     ${(() => { /* 18/12 : trois donuts « heures et élèves notifiés MDPH » : voie ordinaire, ULIS, SEGPA. Seuls les élèves notifiés MDPH comptent. */
-      const hn = v => hf(Math.round(v * 100) / 100).replace(' h', ' h'), pc = (v, t) => t ? Math.round(v / t * 100) + ' %' : '—';
+      const hn = v => hf(Math.round(v * 100) / 100).replace(' h', ' h'), pc = (v, t) => !t ? '—' : (v > 0 && Math.round(v / t * 100) === 0) ? 'moins de 1 %' : Math.round(v / t * 100) + ' %';
       const seg = (l, v, c, t) => ({ l, v: Math.max(0, v), c, txt: hn(v) + ' · ' + pc(v, t) });
       const notifie = e => e && isActive(e) && e.statut === 'Notifié';
       const poste = equipe().filter(a => !absente(a)), arret = equipe().filter(absente);
