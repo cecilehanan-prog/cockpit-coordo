@@ -2489,37 +2489,24 @@ function pageSynthese() {
       const GRIS = ['#5B6472', '#8A93A6', '#B4BBC7', '#3F4652', '#D3D8E0'];
       const notifie = e => e && isActive(e) && e.statut === 'Notifié';
       const eq = equipe(), ordA = eq.filter(a => !a.dispositif), ulisA = eq.filter(a => a.dispositif === 'ULIS'), segA = eq.filter(a => a.dispositif === 'SEGPA');
-      const arretOrd = ordA.filter(absente), arretUlis = ulisA.filter(absente);
-      /* besoins : élèves notifiés MDPH de la voie ordinaire (heures à couvrir) + coordination */
-      const ordE = S.eleves.filter(e => notifie(e) && !dispositifDe(e));
-      const nInd = ordE.filter(e => e.type === 'Individuel').reduce((t, e) => t + (e.heures || 0), 0), nMut = ordE.filter(e => e.type === 'Mutualisé').reduce((t, e) => t + (e.heures || 0), 0);
-      const nCo = eq.filter(a => !absente(a)).reduce((t, a) => t + (a.heuresCoordo || 0), 0), N = nInd + nMut + nCo;
-      /* heures AESH pour la voie ordinaire : quotités des AESH hors dispositif + part ordinaire des AESH ULIS */
+      /* 18/12 (Hanan) : récap simple. Élèves de la voie ordinaire (notifiés MDPH, renouvellements déposés compris) : individuels et mutualisés, heures à couvrir.
+         Heures AESH : quotités de la voie ordinaire + part ordinaire des AESH ULIS. Deux propositions : avec Anthony (théorie) / sans Anthony (réalité).
+         Cathy reste comptée. Florence (démission) n'est pas comptée. */
+      const suivi = e => e && isActive(e) && !dispositifDe(e) && (e.statut === 'Notifié' || /^Dossier renouvellement/.test(e.statut || ''));
+      const ordE = S.eleves.filter(suivi), EI = ordE.filter(e => e.type === 'Individuel'), EM = ordE.filter(e => e.type === 'Mutualisé');
+      const nInd = EI.reduce((t, e) => t + (e.heures || 0), 0), nMut = EM.reduce((t, e) => t + (e.heures || 0), 0), N = nInd + nMut;
+      const estAnthony = a => /\bplaquet\b/i.test(a.nom || ''), estFlorence = a => /meyo/i.test(a.nom || '');
       const capA = a => a.dispositif === 'ULIS' ? capaciteOrdinaire(a) : (a.quotite || 0);
-      const F = ordA.concat(ulisA).reduce((t, a) => t + capA(a), 0);
-      const absents = arretOrd.concat(arretUlis).map((a, i) => ({ a, h: capA(a), c: GRIS[i % GRIS.length] }));
-      const G = absents.reduce((t, x) => t + x.h, 0), R = F - G;
-      const besoins = t => [seg('Individuels notifiés', nInd, 'var(--indiv)', t), seg('Mutualisés notifiés', nMut, 'var(--mutu)', t), ...(nCo ? [seg('Coordination', nCo, COULEUR_COORDO, t)] : [])];
-      const bilan = (cap, t) => cap >= N ? seg('Encore disponible', cap - N, '#E3E7ED', t) : { l: '⚠ Il manque', v: N - cap, c: 'var(--bad)', txt: hn(N - cap) + ' · ' + pc(N - cap, t) };
-      const d1 = donut([...besoins(F), bilan(F, F)], 150, hn(F));
-      const d2 = donut([...besoins(F), ...absents.map(x => ({ l: x.a.nom + ' (en arrêt)', v: x.h, c: x.c, txt: '−' + hn(x.h) + ' · ' + pc(x.h, F) })), bilan(R, F)], 150, hn(R));
-      const barre = (l, v, c, sous) => `<div style="margin:6px 0"><div class="small" style="display:flex;justify-content:space-between;gap:8px"><span>${l}</span><b>${hn(v)}${sous ? ' · ' + sous : ''}</b></div><div style="height:12px;background:#EEF1F5;border-radius:6px;overflow:hidden"><div style="height:100%;width:${Math.min(100, Math.max(F, N) ? v / Math.max(F, N) * 100 : 0)}%;background:${c};border-radius:6px"></div></div></div>`;
-      const tx = (cap) => N ? Math.round(cap / N * 100) + ' % des besoins' : '';
-      const elevesSansAesh = arretOrd.map(a => ({ a, L: affOfAesh(a).filter(x => x.heures > 0 && notifie(eleve(x.eleveId)) && !dispositifDe(eleve(x.eleveId))) })).filter(o => o.L.length);
-      const binomes = a => [...new Set(affOfAesh(a).flatMap(x => S.affectations.filter(y => y.eleveId === x.eleveId && y.aeshId !== a.id && !absente(aesh(y.aeshId) || {})).map(y => (aesh(y.aeshId) || {}).nom)).filter(Boolean))];
-      const cRecap = `<div class="card" style="margin-bottom:14px"><h2>Récap : besoins des élèves notifiés MDPH et heures AESH <span class="small muted">voie ordinaire · ULIS et SEGPA à part, en dessous</span></h2>
-        <div class="grid g3" style="align-items:start">
-          <div><h3 style="margin:0 0 6px;font-size:14px">1. Si toute l’équipe est là</h3>${d1}<p class="small muted" style="margin:6px 0 0">Au centre : ${hn(F)} = quotités des ${ordA.length} AESH de la voie ordinaire (arrêts compris) + la part ordinaire des AESH ULIS.</p></div>
-          <div><h3 style="margin:0 0 6px;font-size:14px">2. Aujourd’hui, avec les arrêts</h3>${d2}<p class="small muted" style="margin:6px 0 0">Au centre : ${hn(R)} vraiment disponibles. En gris : les heures des collègues en arrêt, retirées mais toujours visibles.</p></div>
-          <div><h3 style="margin:0 0 6px;font-size:14px">3. Est-ce qu’on couvre les besoins ?</h3>
-            ${barre('Besoins des élèves notifiés MDPH', N, 'var(--indiv)')}
-            ${barre('Heures AESH, toute l’équipe là', F, 'var(--ok)', tx(F))}
-            ${barre('Heures AESH aujourd’hui, avec les arrêts', R, R >= N ? 'var(--ok)' : 'var(--bad)', tx(R))}
-            <p class="small" style="margin:8px 0 0;font-weight:600;color:${R >= N ? 'var(--ok)' : 'var(--bad)'}">${R >= N ? `Avec les arrêts, il reste ${hn(R - N)}.` : `Avec les arrêts, il manque ${hn(N - R)} : ce sont les heures que l’équipe absorbe en plus.`}</p>
-            ${F >= N ? '' : `<p class="small" style="margin:4px 0 0;font-weight:600;color:var(--bad)">Même toute l’équipe là, il manque ${hn(N - F)}.</p>`}
-            ${elevesSansAesh.map(o => `<p class="small muted" style="margin:6px 0 0"><b>${esc(o.a.nom)}</b> (en arrêt) a encore ${o.L.length} élève${o.L.length > 1 ? 's' : ''} notifié${o.L.length > 1 ? 's' : ''} (${hn(o.L.reduce((t, x) => t + (x.heures || 0), 0))}), suivis au coup par coup${binomes(o.a).length ? ' ; binômes : ' + binomes(o.a).map(esc).join(', ') : ''}.</p>`).join('')}
-          </div>
-        </div></div>`;
+      const base = ordA.concat(ulisA).filter(a => !estAnthony(a) && !estFlorence(a)), anth = ordA.find(estAnthony);
+      const R = base.reduce((t, a) => t + capA(a), 0), hA = anth ? capA(anth) : 0, T = R + hA;
+      const parts = cap => [seg(`Individuels (${EI.length} élèves)`, nInd, 'var(--indiv)', cap), seg(`Mutualisés (${EM.length} élèves)`, nMut, 'var(--mutu)', cap), cap >= N ? seg('Reste', cap - N, '#E3E7ED', cap) : { l: '⚠ Il manque', v: N - cap, c: 'var(--bad)', txt: hn(N - cap) + ' · ' + pc(N - cap, cap) }];
+      const bloc = (titre, cap, sous) => `<div><h3 style="margin:0 0 6px;font-size:14px">${titre}</h3>${donut(parts(cap), 150, hn(cap))}<p class="small muted" style="margin:6px 0 0">Au centre : ${hn(cap)} d’heures AESH${sous}. Il ${cap >= N ? 'reste' : 'manque'} <b>${hn(Math.abs(cap - N))}</b>.</p></div>`;
+      const cRecap = `<div class="card" style="margin-bottom:14px"><h2>Récap : heures des élèves et heures AESH <span class="small muted">voie ordinaire · ULIS et SEGPA à part, en dessous</span></h2>
+        <div class="grid g2" style="align-items:start">
+          ${bloc(`1. Avec Anthony${anth ? ' (' + hn(hA) + ')' : ''}`, T, ', Anthony compris')}
+          ${bloc('2. La réalité, sans Anthony', R, ', Anthony à 0, Cathy comptée')}
+        </div>
+        <p class="small muted" style="margin:8px 0 0">Élèves : ${EI.length} individuels (${hn(nInd)}) et ${EM.length} mutualisés (${hn(nMut)}), notifiés MDPH ou en renouvellement, heures à couvrir. Heures AESH : quotités de la voie ordinaire + la part ordinaire des AESH ULIS. Florence n’est pas comptée.</p></div>`;
       /* ULIS */
       const qU = ulisA.reduce((t, a) => t + (a.quotite || 0), 0), colU = ulisA.reduce((t, a) => t + (a.heuresAutres || 0), 0), ordU = ulisA.reduce((t, a) => t + capaciteOrdinaire(a), 0);
       const idsU = new Set(ulisA.map(a => a.id)), elU = S.eleves.filter(e => notifie(e) && dispositifDe(e) === 'ULIS');
