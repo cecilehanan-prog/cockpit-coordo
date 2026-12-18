@@ -2478,14 +2478,14 @@ function pageSynthese() {
       (S.affectations || []).forEach(x => { const e = eleve(x.eleveId), a = aesh(x.aeshId); if (!e || !a || !isActive(e)) return; const k = grp(e); if (k in h) h[k] += +x.heures || 0; });
       const tot = Object.values(h).reduce((t, v) => t + v, 0), pc = v => tot ? Math.round(v / tot * 100) + '\u00a0%' : '—';
       const coul = { 'Collège': '#4C7BD9', 'Lycée GT': '#2E9E8F', 'Lycée Pro': '#E07A3F' };
-      return `<div class="card"><h2>Heures données par site <span class="small muted">toutes les AESH, arrêts compris</span></h2>${donut(Object.keys(h).map(k => ({ l: k, v: h[k], c: coul[k], txt: hf(h[k]).replace(' h', '\u00a0h') + ' · ' + pc(h[k]) })), 150, hf(tot).replace(' h', '\u00a0h'))}<p class="small muted" style="margin:6px 0 0">Toutes les AESH et toutes leurs heures sont comptées, arrêts compris. Collège : avec la SEGPA et l’ULIS. Au centre : total des heures données.</p></div>`; })()}
+      return `<div class="card"><h2>Heures données par site <span class="small muted">toutes les AESH, arrêts compris</span></h2>${donut(Object.keys(h).map(k => ({ l: k, v: h[k], c: coul[k], txt: hf(h[k]).replace(' h', '\u00a0h') + '\u00a0·\u00a0' + pc(h[k]) })), 150, hf(tot).replace(' h', '\u00a0h'))}<p class="small muted" style="margin:6px 0 0">Toutes les AESH et toutes leurs heures sont comptées, arrêts compris. Collège : avec la SEGPA et l’ULIS. Au centre : total des heures données.</p></div>`; })()}
     <div class="card"><h2>Alertes <span class="pill ${al.length ? 'bad' : 'ok'}">${al.length}</span> <a href="#/alertes" class="small" style="font-weight:400">Voir tout →</a></h2><ul class="alerts" style="list-style:none;padding:0;margin:0;max-height:170px;overflow:auto">${al.length ? al.slice(0, 30).map(a => `<li><span class="dot" style="background:var(--${a.k === 'warn' ? 'warn' : 'bad'})"></span><a href="${a.h}" style="text-decoration:none;color:var(--${a.k === 'warn' ? 'warn' : 'bad'})">${esc(a.t)}</a></li>`).join('') : '<li class="muted">Aucune alerte.</li>'}</ul></div>
   </div>
   ${(() => { /* 18/12 (Hanan) : récap « besoins notifiés MDPH / heures AESH », évolutif selon les arrêts. Seuls les élèves notifiés MDPH comptent.
      Donut 1 : toute l'équipe là. Donut 2 : aujourd'hui, les heures des AESH en arrêt sont retirées mais restent visibles en gris (un gris par personne).
      Puis ULIS, SEGPA et heures données par niveau. */
       const hn = v => hf(Math.round(v * 100) / 100).replace(' h', ' h'), pc = (v, t) => !t ? '—' : (v > 0 && Math.round(v / t * 100) === 0) ? 'moins de 1 %' : Math.round(v / t * 100) + ' %';
-      const seg = (l, v, c, t) => ({ l, v: Math.max(0, v), c, txt: hn(v) + ' · ' + pc(v, t) });
+      const seg = (l, v, c, t) => ({ l, v: Math.max(0, v), c, txt: hn(v) + '\u00a0·\u00a0' + pc(v, t) });
       const GRIS = ['#5B6472', '#8A93A6', '#B4BBC7', '#3F4652', '#D3D8E0'];
       const notifie = e => e && isActive(e) && e.statut === 'Notifié';
       const eq = equipe(), ordA = eq.filter(a => !a.dispositif), ulisA = eq.filter(a => a.dispositif === 'ULIS'), segA = eq.filter(a => a.dispositif === 'SEGPA');
@@ -2499,7 +2499,7 @@ function pageSynthese() {
       const capA = a => a.dispositif === 'ULIS' ? capaciteOrdinaire(a) : (a.quotite || 0);
       const base = ordA.concat(ulisA).filter(a => !estAnthony(a) && !estFlorence(a)), anth = ordA.find(estAnthony);
       const R = base.reduce((t, a) => t + capA(a), 0), hA = anth ? capA(anth) : 0, T = R + hA;
-      const parts = cap => [seg(`Individuels (${EI.length} élèves)`, nInd, 'var(--indiv)', cap), seg(`Mutualisés (${EM.length} élèves)`, nMut, 'var(--mutu)', cap), cap >= N ? seg('Reste', cap - N, '#E3E7ED', cap) : { l: '⚠ Il manque', v: N - cap, c: 'var(--bad)', txt: hn(N - cap) + ' · ' + pc(N - cap, cap) }];
+      const parts = cap => [seg(`Individuels (${EI.length} élèves)`, nInd, 'var(--indiv)', cap), seg(`Mutualisés (${EM.length} élèves)`, nMut, 'var(--mutu)', cap), cap >= N ? seg('Reste', cap - N, '#E3E7ED', cap) : { l: '⚠ Il manque', v: N - cap, c: 'var(--bad)', txt: hn(N - cap) + '\u00a0·\u00a0' + pc(N - cap, cap) }];
       const bloc = (titre, cap, sous) => `<div><h3 style="margin:0 0 6px;font-size:14px">${titre}</h3>${donut(parts(cap), 150, hn(cap))}<p class="small muted" style="margin:6px 0 0">Au centre : ${hn(cap)} d’heures AESH${sous}. Il ${cap >= N ? 'reste' : 'manque'} <b>${hn(Math.abs(cap - N))}</b>.</p></div>`;
       const cRecap = `<div class="card" style="margin-bottom:14px"><h2>Récap : heures des élèves et heures AESH <span class="small muted">voie ordinaire · ULIS et SEGPA à part, en dessous</span></h2>
         <div class="grid g2" style="align-items:start">
@@ -2525,7 +2525,7 @@ function pageSynthese() {
         if (absente(a)) hAbs[a.id] = (hAbs[a.id] || 0) + h; else { const k = nivDe(e); hNiv[k] = (hNiv[k] || 0) + h; } });
       const totNiv = Object.values(hNiv).reduce((t, v) => t + v, 0) + Object.values(hAbs).reduce((t, v) => t + v, 0);
       const autresNiv = Object.keys(hNiv).filter(k => !NIV.includes(k));
-      const partsNiv = NIV.concat(autresNiv).filter(k => hNiv[k]).map((k, i) => seg(k, hNiv[k], CNIV[NIV.indexOf(k)] || '#999', totNiv)).concat(Object.keys(hAbs).map((id, i) => ({ l: (aesh(id) || {}).nom + ' (en arrêt)', v: hAbs[id], c: GRIS[i % GRIS.length], txt: hn(hAbs[id]) + ' · ' + pc(hAbs[id], totNiv) })));
+      const partsNiv = NIV.concat(autresNiv).filter(k => hNiv[k]).map((k, i) => seg(k, hNiv[k], CNIV[NIV.indexOf(k)] || '#999', totNiv)).concat(Object.keys(hAbs).map((id, i) => ({ l: (aesh(id) || {}).nom + ' (en arrêt)', v: hAbs[id], c: GRIS[i % GRIS.length], txt: hn(hAbs[id]) + '\u00a0·\u00a0' + pc(hAbs[id], totNiv) })));
       const cNiv = `<div class="card"><h2>Heures données par niveau <span class="small muted">élèves notifiés MDPH · collège, lycée, lycée pro</span></h2>${donut(partsNiv, 150, hn(totNiv))}<p class="small muted" style="margin:6px 0 0">Pourcentages sur le total de nos heures données (${hn(totNiv)}). En gris : les heures encore notées chez une collègue en arrêt. ULIS et SEGPA à part.</p></div>`;
       return cRecap + `<div class="grid g3" style="margin-bottom:14px">${cUlis + cSeg + cNiv}</div>`; })()}
   <div class="grid g2" style="margin-bottom:14px">
